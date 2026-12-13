@@ -60,3 +60,24 @@ class Tools(unittest.TestCase):
         self.assertEqual(h.recv(), 0xa5)
         with self.assertRaises(OSError):
             Loom(writes.append, lambda: 0, polls=2).start()
+
+
+class Preflight(unittest.TestCase):
+    def test_preflight(self):
+        from teach import teach, demo
+        from echo import commands
+        from learn import learn_pins
+        self.assertEqual(learn_pins(demo(2)), learn_pins(demo(4)))
+        good = teach(demo(2))
+        self.assertEqual(good["status"], "finite-pass")
+        self.assertEqual(good["commands"], commands(learn_pins(demo(2))))
+        bad = teach(demo(4))
+        self.assertEqual(bad["status"], "contradiction")
+        self.assertEqual(len(bad["failure"]["events"]), 2)
+        self.assertNotIn("commands", bad)
+        workload = teach(demo(4), [[(1,2),(2,64)]])
+        self.assertEqual(workload["workload"], 0)
+        self.assertNotIn("commands", workload)
+        for res in (teach(demo(2), max_calls=2), teach(lambda bits: bytes([8])*len(bits))):
+            self.assertIn(res["status"], ("inconclusive", "rejected"))
+            self.assertNotIn("commands", res)

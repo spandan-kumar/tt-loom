@@ -2,6 +2,8 @@
 
 **[Try the learned peripheral demo](docs/echo.md)** · [Frozen baseline zero](https://github.com/spandan-kumar/tt-loom/tree/baseline-zero)
 
+**[Try preflight](docs/echo.md#test-a-device-before-loading-it)** with `python3 tools/teach.py`. See two devices agree in training, then watch one fail a two-pulse test.
+
 This experimental branch adds a pulse-response scheduler. Probe a resettable device through pins, infer a bounded state machine on the host and load 22 chunks into the chip. One engine schedules overlapping replies while the other remains programmable. The normal dual-engine personality remains available after reset.
 
 ## Original Loom architecture

@@ -40,3 +40,11 @@ The 132-bit MSB-first stream begins with two padding zeros. Three six-bit cuts o
 The first sampled low edge at F passes through two synchronizer stages. At F+2 the classifier inspects width. At F+3 it reads a transition. At F+4 the mask can first affect a pin. In loopback mode B's registered output is sampled on the next edge, adding one external clock relative to its output change.
 
 [Lab experiment and reproducibility materials](https://github.com/spandan-kumar/ai-silicon-lab/tree/experiment/protocol-forge/experiments/protocol-forge)
+
+## Test a device before loading it
+
+Run `python3 tools/teach.py`. The two demo peripherals answer isolated requests identically. Only one can rearm after two low clocks. The preflight returns a short reproducer with the first wrong pin sample for the other device and withholds the commands.
+
+With tools on your Python path, call `teach.teach(probe, workloads=[[(3, 2), (17, 64)]])`. Supply a callback that resets the isolated target, samples one input bit per clock, checks output enables and returns one byte per clock on bits 1 and 2. Each workload starts at reset with twelve idle clocks, followed by (high width, low gap) pairs and 66 extra low clocks. Include real startup sequences and modes here. Exercise only a target that can safely accept arbitrary test pulses.
+
+The host tests repeated requests, idle gaps, every ordered pair of widths in context, and long mixed bursts. It counts calls and clocks and hashes the observations. Defaults are 30,000 calls and 20 million sampled clocks including reduction. A failure, malformed capture or exhausted budget produces no commands. Only a finite pass produces a load image. A rare hidden command sequence can evade every check. This host option leaves the chip unchanged.
