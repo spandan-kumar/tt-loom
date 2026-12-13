@@ -1,8 +1,8 @@
 project:
-  title: "Loom"
+  title: "Loom Echo"
   author: "Spandan Kumar"
   discord: ""
-  description: "Two timed wire engines with direct byte links, edge timing and programmable CRC"
+  description: "Programmable wire engines with a learned pulse-response mode"
   language: "Verilog"
   clock_hz: 40000000
   tiles: "8x4"
@@ -11,6 +11,7 @@ project:
     - "project.v"
     - "engine.v"
     - "fifo.v"
+    - "echo.v"
 pinout:
   ui[0]: "Host data 0"
   ui[1]: "Host data 1"

@@ -1,7 +1,13 @@
-# Loom · two programs, eight wires
+# Loom Echo · teach a chip by probing another
 
-[![RTL and formal](https://github.com/spandan-kumar/tt-loom/actions/workflows/test.yaml/badge.svg)](https://github.com/spandan-kumar/tt-loom/actions/workflows/test.yaml)
-[![Tiny Tapeout](https://github.com/spandan-kumar/tt-loom/actions/workflows/gds.yaml/badge.svg)](https://github.com/spandan-kumar/tt-loom/actions/workflows/gds.yaml)
+**[Try the learned peripheral demo](docs/echo.md)** · [Frozen baseline zero](https://github.com/spandan-kumar/tt-loom/tree/baseline-zero)
+
+This experimental branch adds a pulse-response scheduler. Probe a resettable device through pins, infer a bounded state machine on the host and load 22 chunks into the chip. One engine schedules overlapping replies while the other remains programmable. The normal dual-engine personality remains available after reset.
+
+## Original Loom architecture
+
+[![RTL and formal](https://github.com/spandan-kumar/tt-loom/actions/workflows/test.yaml/badge.svg?branch=competition%2Fecho)](https://github.com/spandan-kumar/tt-loom/actions/workflows/test.yaml)
+[![Tiny Tapeout](https://github.com/spandan-kumar/tt-loom/actions/workflows/gds.yaml/badge.svg?branch=competition%2Fecho)](https://github.com/spandan-kumar/tt-loom/actions/workflows/gds.yaml)
 
 **[Design story](docs/design.md)** · [Instruction set and host bus](docs/isa.md) · [Example programs](examples) · [Verification](docs/verification.md) · [Datasheet](docs/info.md)
 

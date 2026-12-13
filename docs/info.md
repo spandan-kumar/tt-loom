@@ -6,6 +6,8 @@ A launch sets four pin levels and enables on the same clock. It can apply an XOR
 
 The repository includes the assembler, a Python host, example programs and a waveform viewer. The programming manual is in docs/isa.md.
 
+An optional Echo mode replaces engine A with a learned pulse responder. Its host compiler infers a bounded two-state machine from black-box observations. Two 58-bit rolling schedules merge overlapping replies. Engine B can drive internal test pulses while A1 and A2 emit replies. See docs/echo.md for the full image format.
+
 ## How to test
 
 Select the project and supply a 40 MHz clock. Hold ui_in at zero for several clocks during reset. For each operation put the engine number on ui[6], the command on ui[5:0] and toggle ui[7]. Keep the bus stable until uo[7] matches ui[7]. The reply is on uo[6:0].

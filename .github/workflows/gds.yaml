@@ -2,6 +2,7 @@ name: gds
 
 on:
   push:
+    branches: ["competition/**"]
     paths:
       - "src/**"
       - "info.yaml"
@@ -41,6 +42,7 @@ jobs:
         uses: TinyTapeout/tt-gds-action/gl_test@ttihp27a
 
   viewer:
+    if: github.ref_name == github.event.repository.default_branch
     needs: gds
     runs-on: ubuntu-26.04
     permissions:

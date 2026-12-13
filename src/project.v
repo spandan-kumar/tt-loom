@@ -9,17 +9,29 @@ module tt_um_spandan_loom (
     reg [7:0] pins_meta, pins;
     reg req_meta, req_sync, req, ack;
     reg [6:0] payload, reply;
-    wire [6:0] answer_a, answer_b;
+    wire [6:0] answer_a, answer_b, echo_status;
+    reg echo_mode, loopback;
+    wire access = req != ack;
+    wire enter = access && (payload == 7'h78 || payload == 7'h7b);
+    wire leave = access && payload == 7'h7a;
+    wire arm = access && payload == 7'h79;
+    wire echo_write = access && echo_mode && !payload[6];
     always @(posedge clk) begin
         if (!rst_n || !ena) begin
             {req_meta, req_sync, req, ack} <= 0;
+            {echo_mode,loopback} <= 0;
             {pins_meta, pins, payload, reply} <= 0;
         end else begin
             pins_meta <= uio_in;
             pins <= pins_meta;
             payload <= ui_in[6:0];
             {req_meta, req_sync, req, ack} <= {ui_in[7], req_meta, req_sync, req};
-            if (req != ack) reply <= payload[6] ? answer_b : answer_a;
+            if (enter) begin
+                echo_mode <= 1;
+                loopback <= payload[0];
+            end else if (leave) echo_mode <= 0;
+            if (access) reply <= echo_mode && (!payload[6] || arm) ?
+                                echo_status : payload[6] ? answer_b : answer_a;
         end
     end
     assign uo_out = {ack, reply};
@@ -29,12 +41,20 @@ module tt_um_spandan_loom (
     wire [7:0] enables;
     assign uio_oe = enables & {8{ena && rst_n}};
     wire active = rst_n && ena;
-    wire access = req != ack;
-    wire together = access && payload[5:0] == 6'h14;
+    wire together = access && !echo_write && payload[5:0] == 6'h14;
+    wire [3:0] a_out, a_oe, echo_out, echo_oe;
+    assign uio_out[3:0] = echo_mode ? echo_out : a_out;
+    assign enables[3:0] = echo_mode ? echo_oe : a_oe;
+    loom_echo echo (
+        .clk(clk), .active(active && echo_mode), .clear(enter || leave),
+        .write(echo_write), .arm(arm), .chunk(payload[5:0]),
+        .source(loopback ? uio_out[4] : uio_in[0]),
+        .out(echo_out), .oe(echo_oe), .status(echo_status)
+    );
 
     loom_engine a (
-        .clk(clk), .active(active), .pins(pins),
-        .out(uio_out[3:0]), .oe(enables[3:0]),
+        .clk(clk), .active(active && !echo_mode && !enter), .pins(pins),
+        .out(a_out), .oe(a_oe),
         .host(access && !payload[6]), .cmd(payload[5:0]),
         .together(together), .answer(answer_a),
         .incoming(ba), .dry(empty_ba), .take(pop_ba),
