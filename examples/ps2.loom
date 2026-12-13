@@ -1,0 +1,20 @@
+# PS/2 on A0 data, A1 clock. Drop frames with wrong odd parity or stop.
+idle: wait 1 1
+wait 1 0
+if 0 1 idle
+count x 7
+bit: wait 1 1
+wait 1 0
+sample 0 lsb
+loop x bit
+wait 1 1
+wait 1 0
+br parity odd
+if 0 0 idle
+br always stop
+odd: if 0 1 idle
+stop: wait 1 1
+wait 1 0
+if 0 0 idle
+put host rx
+br always idle

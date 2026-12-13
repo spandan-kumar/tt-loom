@@ -1,0 +1,10 @@
+# 8N1 at 40 MHz / 347. Idle high between bytes.
+drive 1 1
+again: get host
+count x 7
+drive 1 0 @256
+nop @91
+bit: lsb 1 0 1 @256
+loop x bit @91
+drive 1 1 @256
+br always again @91

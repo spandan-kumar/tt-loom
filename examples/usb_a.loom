@@ -1,0 +1,39 @@
+# 36 MHz / 24 = 1.5 Mbit/s. J = D- high (A0), K = D+ high (A1).
+# Read back A0 from the pad to remember NRZI phase. B pre-fills the link.
+drive 3 1 @192
+count y 5
+count x 7
+get link
+decide: br bit one
+if 0 1 zero_k
+zero_j: lsb 3 1 @15
+count y 5
+br always tail
+zero_k: lsb 3 2 @15
+count y 5
+br always tail
+one: if 0 1 one_j
+lsb 3 2 @16
+loop y tail
+# Six ones while in K. Insert J without consuming a bit.
+nop @7
+drive 3 1 @15
+count y 5
+br always tail
+one_j: lsb 3 1 @16
+loop y tail
+nop @7
+drive 3 2 @15
+count y 5
+br always tail
+# Every route from tail to the next launch costs seven clocks.
+tail: br x0 boundary
+loop x decide @4
+boundary: br !link finish
+get link
+count x 7
+br always decide
+finish: nop @5
+drive 3 0 @48
+drive 3 1 @24
+halt

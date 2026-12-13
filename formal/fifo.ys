@@ -1,0 +1,14 @@
+read_verilog src/fifo.v
+proc
+memory_map
+opt_clean
+expose w:rd w:wr w:mem*
+read_verilog formal/fifo.v
+prep -top fifo_miter -flatten
+memory_map
+opt_clean
+check -assert
+# Base: from arbitrary power-up state, one clear establishes the invariant.
+sat -verify -seq 2 -set-at 1 clear 1 -prove-skip 1 -prove ok 1
+# Step: any valid state and completely unconstrained inputs preserve it.
+sat -verify -seq 2 -set-at 1 ok 1 -prove-skip 1 -prove ok 1

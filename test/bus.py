@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT
 from cocotb.clock import Clock
-from cocotb.triggers import ClockCycles, RisingEdge, Timer
+from cocotb.triggers import ClockCycles, Timer
 
 
 class Bus:

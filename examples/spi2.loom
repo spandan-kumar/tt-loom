@@ -1,0 +1,13 @@
+# SPI mode 2, 2 MHz, engine A
+drive 7 6
+again: get host
+count x 7
+drive 7 2 @10
+bit: drive 7 2 1 @10
+msb 7 0 1 @7
+sample 3 msb @2
+loop x bit
+drive 7 2 @10
+drive 7 6 @10
+put host rx
+br always again

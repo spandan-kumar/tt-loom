@@ -1,0 +1,10 @@
+# A0, 8N1. Qualify start near its center, check stop, return byte.
+idle: wait 0 1
+wait 0 0 @174
+if 0 1 idle @256
+count x 7 @91
+bit: sample 0 lsb @256
+loop x bit @91
+if 0 0 idle
+put host rx
+br always idle

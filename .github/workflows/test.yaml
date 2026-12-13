@@ -9,9 +9,9 @@ jobs:
         with:
           submodules: recursive
 
-      - name: Install iverilog
+      - name: Install simulation and proof tools
         shell: bash
-        run: sudo apt-get update && sudo apt-get install -y iverilog
+        run: sudo apt-get update && sudo apt-get install -y iverilog yosys
 
       # Set Python up and install cocotb
       - name: Setup python
@@ -22,6 +22,11 @@ jobs:
       - name: Install Python packages
         shell: bash
         run: pip install -r test/requirements.txt
+
+      - name: Prove FIFO refinement and test the toolchain
+        run: |
+          yosys formal/fifo.ys
+          python -m unittest discover -s test -p test_tools.py
 
       - name: Run tests
         run: |

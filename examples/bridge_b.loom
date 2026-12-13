@@ -1,0 +1,13 @@
+# SPI mode 0, 2 MHz, engine B
+drive 7 4
+again: get link
+count x 7
+drive 7 0 @10
+bit: drive 7 0 1 @10
+msb 7 2 1 @7
+sample 7 msb @2
+loop x bit
+drive 7 0 @10
+drive 7 4 @10
+put host rx
+br always again

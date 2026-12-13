@@ -1,0 +1,38 @@
+# One 60-byte Ethernet body from B. D0 high = +, D1 high = -.
+# The first 31 pairs of bits are 10 in wire order. The SFD ends in 11.
+cfg mode 1
+get link
+count x 59
+count y 30
+pair: drive 3 2 @2
+drive 3 1 @4
+drive 3 2
+loop y pair
+drive 3 2 @2
+drive 3 1 @2
+drive 3 2 @2
+drive 3 1
+count y 31
+# Eight pairs of half-cells. Fold on the second half.
+byte: drive 3 1 3 @2
+lsb 3 2 3 @2
+drive 3 1 3 @2
+lsb 3 2 3 @2
+drive 3 1 3 @2
+lsb 3 2 3 @2
+drive 3 1 3 @2
+lsb 3 2 3 @2
+drive 3 1 3 @2
+lsb 3 2 3 @2
+drive 3 1 3 @2
+lsb 3 2 3 @2
+drive 3 1 3 @2
+lsb 3 2 3 @2
+drive 3 1 3 @2
+lsb 3 2 3
+loop x byte link
+fcs: tap 3 1 3 @2
+drain 3 2 3
+loop y fcs
+drive 3 0 @40
+halt

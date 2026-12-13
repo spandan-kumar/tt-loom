@@ -1,0 +1,39 @@
+# Engine B supplies a padded frame to A, run lengths in X.
+count x 5
+r0: put link imm 0xff
+loop x r0
+put link imm 0x02
+count x 3
+r2: put link imm 0x00
+loop x r2
+put link imm 0x01
+put link imm 0x08
+put link imm 0x06
+put link imm 0x00
+put link imm 0x01
+put link imm 0x08
+put link imm 0x00
+put link imm 0x06
+put link imm 0x04
+put link imm 0x00
+put link imm 0x01
+put link imm 0x02
+count x 3
+r15: put link imm 0x00
+loop x r15
+put link imm 0x01
+put link imm 0xc0
+put link imm 0x00
+put link imm 0x02
+put link imm 0x01
+count x 5
+r21: put link imm 0x00
+loop x r21
+put link imm 0xc0
+put link imm 0x00
+put link imm 0x02
+put link imm 0x02
+count x 17
+r25: put link imm 0x00
+loop x r25
+halt

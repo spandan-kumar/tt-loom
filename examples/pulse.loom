@@ -1,0 +1,6 @@
+# A0 high-pulse duration. Unsigned modulo 65536. Add one tick to stamp.
+again: wait 0 1
+wait 0 0
+put host lo
+put host hi
+br always again

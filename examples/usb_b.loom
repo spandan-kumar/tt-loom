@@ -1,0 +1,29 @@
+# USB DATA0 builder. Preload four payload bytes. Compute CRC-16/USB on B.
+# Set reflected polynomial 0x0000a001 and shift the initial ones down to 16.
+cfg poly 1
+cfg poly 0xa0
+cfg poly 0
+cfg poly 0
+count x 15
+init: drain 0 0
+loop x init
+cfg mode 1
+put link imm 0x80
+put link imm 0xc3
+count y 3
+byte: get host
+put link tx
+count x 7
+bit: lsb 0 0
+loop x bit
+loop y byte
+alu crc
+alu xor 255
+put link tx
+count x 7
+pop: drain 0 0
+loop x pop
+alu crc
+alu xor 255
+put link tx
+halt

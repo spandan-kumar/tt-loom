@@ -1,0 +1,14 @@
+# SPI mode 0 target. MOSI A0, SCK A1, CS# A2, MISO A3.
+# One byte per CS. Preload the response before CS falls.
+again: get host
+count x 7
+wait 2 0
+bit: msb 8 0 8
+wait 1 1
+sample 0 msb
+wait 1 0
+loop x bit
+wait 2 1
+drive 0 0
+put host rx
+br always again
