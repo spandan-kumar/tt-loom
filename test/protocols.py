@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: MIT
 """Protocol peers see only external pins. Shared by RTL and gate simulation."""
 from pathlib import Path
+import json
 import random
 import sys
 import zlib
@@ -11,6 +12,14 @@ from bus import Bus
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 from loom import assemble
+
+
+def capture(name, levels, packet):
+    folder = Path("output")
+    folder.mkdir(exist_ok=True)
+    (folder / (name + ".json")).write_text(json.dumps({
+        "pins": "".join(str(v) for v in levels), "bytes": packet.hex(" ")
+    }))
 
 
 def program(name):
@@ -43,6 +52,7 @@ async def ethernet(d):
         await bus.tick()
         if outputs(d)[1]:
             break
+    levels = []
     frame = bytearray()
     for i in range(72):
         byte = 0
@@ -51,6 +61,7 @@ async def ethernet(d):
             for _ in range(4):
                 out, oe = outputs(d)
                 assert oe == 3
+                levels.append(out)
                 symbol.append(out)
                 await bus.tick()
             assert symbol in ([1, 1, 2, 2], [2, 2, 1, 1]), (i, j, symbol)
@@ -65,6 +76,7 @@ async def ethernet(d):
     await bus.tick(42)
     assert outputs(d)[1] == 0
     assert await bus.cmd(48) == await bus.cmd(48, 1) == 0
+    capture("ethernet", levels, frame)
     d._log.info("Wire capture %s", frame.hex(" "))
 
 
@@ -290,6 +302,7 @@ async def usb(d):
             assert oe == 3 and out == 1
         else:
             raise AssertionError("no USB SYNC")
+        levels = []
         nrzi, prev, ones = [], 1, 0
         for _ in range(80):
             out, oe = outputs(d)
@@ -306,15 +319,19 @@ async def usb(d):
                 ones = ones + 1 if bit else 0
             d.uio_in.value = out
             for _ in range(24):
+                levels.append(outputs(d)[0])
                 assert outputs(d) == (out, 3)
                 await bus.tick()
         assert ones < 6
         expected = bytes([0x80, 0xc3]) + body + usb_crc(body)
         assert nrzi == [v for byte in expected for v in bits(byte)]
         for level in [0]*48 + [1]*24:
+            levels.append(outputs(d)[0])
             assert outputs(d) == (level, 3)
             await bus.tick()
         assert outputs(d)[1] == 0
+        if body == bytes([255]*4):
+            capture("usb", levels, expected)
         assert await bus.cmd(48) == await bus.cmd(48, 1) == 0
 
 
@@ -433,3 +450,36 @@ async def random_waveforms(d):
             assert outputs(d) == value
         await bus.tick()
         assert outputs(d)[1] == 0
+
+
+@cocotb.test()
+async def i2c_read(d):
+    bus = await setup(d, "i2c_read")
+    await bus.write(0xa1)
+    d.uio_in.value = 3
+    await bus.cmd(18)
+    data, edges = [], []
+    old, pull = 3, False
+    # Target drives address ACK, releases for the controller's ACK and NACK.
+    target = [1]*8 + [0] + bits(0x83)[::-1] + [1] + bits(0x4c)[::-1] + [1, 1]
+    for cycle in range(12500):
+        await bus.tick()
+        out, oe = outputs(d)
+        assert out == 0 and oe <= 3
+        if oe & 2:
+            pull = not target[len(data)]
+        level = 3 & ~(oe | int(pull))
+        d.uio_in.value = level
+        if old == 2 and level == 3:
+            break
+        if level & 2 and not old & 2:
+            data.append(level & 1)
+            edges.append(cycle)
+        old = level
+    else:
+        raise AssertionError("missing STOP")
+    assert data == bits(0xa1)[::-1] + [0] + bits(0x83)[::-1] + [0] + bits(0x4c)[::-1] + [1, 0]
+    for offset in (0, 9, 18):
+        assert [n-edges[offset] for n in edges[offset:offset+8]] == list(range(0,3200,400))
+    await bus.tick(210)
+    assert [await bus.read() for _ in range(3)] == [0x83, 0x4c, 0]

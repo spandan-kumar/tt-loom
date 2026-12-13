@@ -1,22 +1,19 @@
 ## How it works
 
-Loom runs two independent 64-word programs on one clock. Each engine can
-drive four pins and read all eight. The engines exchange bytes through
-two eight-byte queues. The board host can independently load each program
-and supply or collect data while both run.
+Loom runs two programmable wire engines on a common clock. Each has 64 instructions of 24 bits, four bidirectional outputs, access to all eight synchronized inputs, two counters, separate TX and RX shifts, a timer and a programmable CRC register. Engine A drives uio 0 through 3. Engine B drives uio 4 through 7. Each engine has eight-byte host input and result FIFOs and an eight-byte link to the other engine.
+
+A launch sets four pin levels and enables on the same clock. It can apply an XOR mask selected by a data bit, shift TX and update CRC. The duration field holds that decision for 1 to 256 cycles. A loop can also fetch the next byte. This lets one program generate a packet and a second program maintain the line code.
+
+The repository includes the assembler, a Python host, example programs and a waveform viewer. The programming manual is in docs/isa.md.
 
 ## How to test
 
-Use a 40 MHz clock. Hold ui_in at zero through reset. To issue a command,
-put the engine number on ui[6], command on ui[5:0] and invert ui[7].
-Keep inputs stable until uo[7] matches ui[7]. Read the reply on uo[6:0].
+Select the project and supply a 40 MHz clock. Hold ui_in at zero for several clocks during reset. For each operation put the engine number on ui[6], the command on ui[5:0] and toggle ui[7]. Keep the bus stable until uo[7] matches ui[7]. The reply is on uo[6:0].
 
-Clear A with command 0x10. Send the six nibbles of 0x000110 in order
-from the most significant nibble, one command each. Send 0x11 to commit.
-Repeat for 0xc00000. Send 0x12 to start. A0 should stay high. Send 0x13
-to stop and release it. Reload programs after reset or deselection.
+For a first scope test, clear A with command 0x10. Send six commands 0, 0, 0, 1, 1, 0 to stage the word 0x000110, then 0x11 to append it. Repeat with 12, 0, 0, 0, 0, 0 and 0x11 to append 0xc00000. Command 0x12 starts A. Pin A0 should stay high. Command 0x13 stops A and releases the pin. Reprogram after reset or deselection.
+
+For a longer capture, load examples/manchester_a.loom and examples/arp_b.loom into A and B. Command 0x14 starts both together. Observe the two complementary Manchester outputs on A0 and A1. The frame occupies 2304 clocks.
 
 ## External hardware
 
-A host with eight outputs and eight inputs is needed. Use a logic analyzer
-on the bidirectional pins and external pull-ups for open-drain buses.
+The host needs eight outputs and eight inputs. A logic analyzer can observe the demonstrations. Use pull-ups for open-drain I2C. The USB program expects a 36 MHz clock and pad readback. Ethernet and USB demonstrations produce digital waveforms. A suitable external physical interface is required for connection to a cable.

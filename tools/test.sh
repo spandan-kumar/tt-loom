@@ -22,6 +22,7 @@ cd test
 status=0
 make "$@" || status=$?
 if test -n "${work:-}"; then
+    if test -d output; then mkdir -p "$root/test/output"; cp output/*.json "$root/test/output/"; fi
     for file in results.xml tb.fst; do
         if test -f "$file"; then cp "$file" "$root/test/"; fi
     done

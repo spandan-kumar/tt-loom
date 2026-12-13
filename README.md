@@ -1,22 +1,67 @@
-# Loom
+# Loom · two programs, eight wires
 
-Two cooperating programmable wire engines on a Tiny Tapeout IHP CMOS5L tile
-array. Each runs its own 64-word program and owns four pins. Both see all
-eight synchronized inputs. Two independent byte queues connect the engines.
+[![RTL and formal](https://github.com/spandan-kumar/tt-loom/actions/workflows/test.yaml/badge.svg)](https://github.com/spandan-kumar/tt-loom/actions/workflows/test.yaml)
+[![Tiny Tapeout](https://github.com/spandan-kumar/tt-loom/actions/workflows/gds.yaml/badge.svg)](https://github.com/spandan-kumar/tt-loom/actions/workflows/gds.yaml)
 
-The 40 MHz clock is a design target. See the GDS workflow for physical results.
+**[Design story](docs/design.md)** · [Instruction set and host bus](docs/isa.md) · [Example programs](examples) · [Verification](docs/verification.md) · [Datasheet](docs/info.md)
 
-## Quick start
+Give Loom two programs and a clock. One program can decide what to say while the other puts each edge on the wire. For a different job, one can listen to a UART and forward bytes to the other, which translates them to SPI without host intervention.
 
-Install Icarus Verilog and run the following from this directory.
+This is an entry for the [Jane Street protocol emulator challenge](https://tinytapeout.com/competitions/jane-street-tt-protocol-emulator/) on Tiny Tapeout IHP CMOS5L, 8×4 tiles. Both engines have the same RTL. There are no protocol selectors.
+
+![Ethernet start delimiter from the pin simulation](demo/preview.png)
+
+Open [demo/index.html](demo/index.html) locally after cloning. Pick any of 72 Ethernet bytes or eight USB bytes. The plots use recorded RTL samples. Select USB byte 2 to see where the serializer inserted an extra bit.
+
+## Reproduce the results
+
+Use Python 3.11 or 3.12, GNU Make, Icarus Verilog 13, Yosys and Verilator. The assembler uses only the Python standard library.
 
 ```sh
 python3 -m venv .venv
 . .venv/bin/activate
 pip install -r test/requirements.txt
+python tools/loom.py examples/uart_tx.loom -o uart.bin
+python -m unittest discover -s test -p test_tools.py
 tools/test.sh
+python tools/capture.py
+yosys formal/fifo.ys
+verilator --lint-only -Wall -Wno-DECLFILENAME src/*.v
+tools/mapped.sh
 ```
 
-Original Loom sources use the [MIT license](LICENSE-MIT). Template files
-retain the [Apache 2.0 license](LICENSE) from
-[Tiny Tapeout](https://github.com/TinyTapeout/ttihp-verilog-template).
+The last command downloads IHP cell models and a typical-corner Liberty file into build/. It runs a separate synthesis and functional simulation. For the official flow use [GDS](https://github.com/spandan-kumar/tt-loom/actions/workflows/gds.yaml). It runs on changes to RTL, hardening configuration or info.yaml and can also be dispatched manually.
+
+## Try a program
+
+[tools/host.py](tools/host.py) works with MicroPython or CPython. Provide two callbacks to write the board's eight dedicated inputs and read its eight dedicated outputs. Leave all eight bidirectional pins free for the protocol. Hold ui_in low during reset. After selection and reset, a typical host sequence is
+
+```python
+from host import Loom
+chip = Loom(write_ui_byte, read_uo_byte)
+with open("uart.bin", "rb") as f:
+    chip.load(f.read())
+assert chip.send(0x96)
+chip.start(0)
+```
+
+Capture A0 at a 40 MHz chip clock. Expect an idle high, a start bit, 0x96 low bit first and a high stop bit. Each bit lasts 347 clocks. For paired examples, load the two binaries with lane arguments 0 and 1, preload any required data and call `chip.start()` without a lane. Reload both engines after reset or deselection.
+
+## Demonstrations
+
+All rates below are calculated from tested clock counts. Use 40 MHz except for USB. These are digital simulations. USB and Ethernet require suitable external physical interfaces for electrical use.
+
+| Program under examples/ | Pins and prerequisites | Scope |
+|---|---|---|
+| uart_tx, uart_rx | A0 | 115,274 baud, 8N1. RX checks start and stop |
+| spi0 through spi3 | A0 MOSI, A1 SCK, A2 CS#, A3 MISO | 2 MHz full duplex, one byte per select |
+| spi_target | Same wiring, response queued first | Mode 0 target, one byte per select, tested at 2 MHz |
+| bridge_a + bridge_b | UART on A0, SPI on B0–B3 | Hardware UART-to-mode-0 bridge. SPI replies reach host queue B |
+| i2c | A0 SDA, A1 SCL, pull-ups. Queue wire address and data | 400 kHz write, ACK, NACK, clock stretching and timeout |
+| i2c_read | Same wiring. Queue wire address with read bit | 100 kHz read, two bytes then status. Final byte receives NACK |
+| ps2 | A0 data, A1 clock | Receive with odd parity and stop validation |
+| pulse | A0 | High time in clocks, subtract-one encoding, 16-bit wrap |
+| manchester_a + arp_b | A0 and A1 | 10 Mbit/s Manchester ARP frame, preamble through computed FCS |
+| usb_a + usb_b | A0 D−, A1 D+, read back A0. Queue four payload bytes on B | 36 MHz clock, 1.5 Mbit/s DATA0, stuffing, CRC-16 and EOP |
+
+Original Loom sources use [MIT](LICENSE-MIT). The [Tiny Tapeout template](https://github.com/TinyTapeout/ttihp-verilog-template/tree/3b87b05) and its modified scaffolding retain [Apache 2.0](LICENSE). The template's project metadata, clock, workflows, test bench, makefile and documentation have been adapted for Loom.

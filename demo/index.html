@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Loom · Wire captures</title>
+<style>
+:root{color-scheme:dark;--paper:#10171b;--ink:#f2f5ee;--dim:#a2b5ba;--mint:#9ef5bc;--rule:#31404a;--gold:#ffc878;--mono:ui-monospace,Menlo,monospace}
+*{box-sizing:border-box}
+body{margin:0 auto;padding:32px 24px;max-width:1024px;background:var(--paper);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+header,nav,.row,footer{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}
+header,footer,.tag,output{font:13px/1.6 var(--mono);color:var(--dim)}
+header{padding-bottom:16px;border-bottom:1px solid var(--rule);letter-spacing:.06em}
+strong{color:var(--mint);font-weight:600}
+h1{font-size:clamp(30px,5vw,52px);line-height:1.1;letter-spacing:-.045em;margin:28px 0 16px}
+h2{margin:0;font-size:19px;font-weight:550}
+nav{justify-content:flex-start;gap:8px;margin-bottom:24px}
+button{background:transparent;color:var(--ink);border:1px solid var(--rule);font:14px var(--mono);cursor:pointer;border-radius:4px;padding:10px 14px;min-height:40px}
+button:hover{border-color:var(--mint)}
+button[aria-pressed=true]{background:var(--mint);color:var(--paper);border-color:var(--mint)}
+button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+button:disabled{opacity:.35;cursor:default}
+#scope{background:#172128;border:1px solid var(--rule);border-radius:8px;padding:20px}
+svg{width:100%;display:block;margin:14px 0 4px}
+p{margin:12px 0 0;max-width:80ch;color:#d1dbde}
+#bytes{display:grid;grid-template-columns:repeat(16,1fr);gap:4px;margin:12px 0 24px}
+#bytes button{padding:4px 0;color:var(--dim)}
+#bytes button[aria-pressed=true]{color:var(--paper)}
+#bytes button.crc:not([aria-pressed=true]){color:var(--gold)}
+footer{border-top:1px solid var(--rule);padding-top:14px}
+a{color:var(--mint);text-underline-offset:3px}
+section{margin-top:24px}
+@media(max-width:700px){#bytes{grid-template-columns:repeat(8,1fr)}body{padding:20px 14px}#scope{padding:12px}nav button{font-size:12px;padding:8px}.tag,output{font-size:12px}}
+</style>
+<header><strong>╱╲╱ LOOM</strong><span>IHP CMOS5L &nbsp; / &nbsp; RTL CAPTURE</span></header>
+<h1>One chip, two line codes</h1>
+<nav><button id="ethernet">Ethernet · 10 Mb/s</button><button id="usb">USB · 1.5 Mb/s</button></nav>
+<div id="scope">
+<div class="row"><h2 id="title"></h2><output id="clock"></output></div>
+<svg id="wave" role="img" aria-label="Two simulated digital pin levels over the selected byte"></svg>
+<div class="row"><span class="tag" id="time"></span><div><button id="prev" aria-label="Previous byte">←</button> <button id="next" aria-label="Next byte">→</button></div></div>
+<p id="explain"></p>
+</div>
+<section>
+<div class="row"><h2>Choose a byte</h2><span class="tag">WIRE ORDER · <span style="color:var(--gold)">CRC</span></span></div>
+<div id="bytes"></div>
+</section>
+<footer><span>Simulated pins · rates at target clock</span><a id="code">Read the program ↗</a></footer>
+<script src="traces.js"></script>
+<script>
+const el=id=>document.getElementById(id);
+let usb, index, bytes, cells, ticks, pins;
+function load(key){
+  usb=key==='usb';
+  const data=traces[key];
+  bytes=data.bytes.toUpperCase().split(' ');
+  pins=data.pins;
+  ticks=usb?24:4;
+  cells=bytes.map(()=>[]);
+  let previous=1, ones=0, count=0;
+  for(let t=0;t<pins.length && pins[t]!=='0'; t+=ticks){
+    const v=Number(pins[t]);
+    const bit=+(usb?v===previous:v===2);
+    previous=v;
+    const stuffed=usb && ones===6;
+    cells[Math.floor((count-Number(stuffed))/8)].push({t,bit,stuffed});
+    if(!stuffed) count++;
+    ones=bit?ones+1:0;
+  }
+  for(const name of ['usb','ethernet'])el(name).setAttribute('aria-pressed',name===key);
+  el('code').href='../examples/'+(usb?'usb_a':'manchester_a')+'.loom';
+  el('bytes').replaceChildren(...bytes.map((b,i)=>{
+    const btn=document.createElement('button');
+    btn.textContent=b; btn.onclick=()=>show(i);
+    btn.setAttribute('aria-label','Byte '+i+', hex '+b);
+    if(i>=bytes.length-(usb?2:4))btn.className='crc';
+    return btn;
+  }));
+  show(usb?2:7);
+}
+function show(i){
+  index=i;
+  const row=cells[i], start=row[0].t, length=row.length*ticks;
+  const field=usb? (i===0?'SYNC':i===1?'DATA0':i<6?'Payload':'CRC-16'):
+    (i<7?'Preamble':i===7?'Start delimiter':i<14?'Destination':i<20?'Source':i<22?'EtherType':i<50?'ARP request':i<68?'Padding':'Frame check');
+  el('title').textContent=field+'  /  0x'+bytes[i];
+  el('clock').textContent=(usb?'36':'40')+' MHz · '+ticks+' clocks/bit';
+  el('time').textContent='BYTE '+i+'  /  CLOCKS '+start+'–'+(start+length-1);
+  el('prev').disabled=i===0;el('next').disabled=i===bytes.length-1;
+  Array.from(el('bytes').children).forEach((b,j)=>b.setAttribute('aria-pressed',j===i));
+  el('explain').textContent=usb?
+    'A zero flips the pair. A one holds it. '+(row.length>8?'The amber column marks a stuffed zero after six ones. The receiver discards that bit.':'Engine B supplies the bytes and computes CRC-16. Engine A remembers phase by reading its own pin.'):
+    'Read left to right, least significant bit first. A rising A0 at mid-bit means one. '+(i>=68?'Engine A shifts out the complemented CRC, computed while sending the frame.':'Engine B builds the packet while A emits Manchester symbols. Every half-bit lasts two clocks.');
+  const w=Math.max(280,el('wave').clientWidth), pad=36, dx=(w-pad-4)/length;
+  let svg='';
+  el('wave').setAttribute('viewBox','0 0 '+w+' 182');
+  for(const c of row){
+    const x=pad+(c.t-start)*dx;
+    if(c.stuffed)svg+='<rect x="'+x+'" width="'+dx*ticks+'" height="182" fill="#493c2d"/>';
+    svg+='<path d="M'+x+' 0V180" stroke="#394c54"/><text fill="'+(c.stuffed?'#ffc878':'#d0dfe3')+'" text-anchor="middle" x="'+(x+ticks*dx/2)+'" y="19">'+(c.stuffed?'0*':c.bit)+'</text>';
+  }
+  for(let p=0;p<2;p++){
+    const y=86+78*p,col=p?'#88c9ff':'#9ef5bc';
+    let path='M'+pad+' '+(y-38*((pins[start]>>p)&1));
+    for(let t=0;t<length;t++)path+='V'+(y-38*((pins[start+t]>>p)&1))+'H'+(pad+dx*(t+1));
+    svg+='<text fill="'+col+'" x="0" y="'+(y-14)+'">A'+p+'</text><path d="'+path+'" stroke="'+col+'" stroke-width="2.5" fill="none"/>';
+  }
+  el('wave').innerHTML='<g font-family="monospace" font-size="14">'+svg+'</g>';
+}
+el('prev').onclick=()=>show(index-1);el('next').onclick=()=>show(index+1);
+for(const name of ['usb','ethernet']) el(name).onclick=()=>load(name);
+window.onresize=()=>show(index);
+load('ethernet');
+</script>
+</html>

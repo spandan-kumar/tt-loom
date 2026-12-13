@@ -17,3 +17,5 @@ __pycache__/
 build/
 .cache/
 test/local_mapped.v
+test/output/
+/uart.bin
