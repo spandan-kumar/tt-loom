@@ -38,3 +38,7 @@ The local mapping estimate uses Yosys 0.68+post and the CMOS5L typical 1.20 V, 2
 ## AI assistance
 
 OpenAI Codex read the brief, chose the architecture, implemented the RTL, assembler, host driver, programs, tests, proof harness, demo and write-up, and ran the tools. The same assistant authored the design and its tests. Common misunderstandings can therefore survive both. Independent checks include zlib for Ethernet, a reversed-bit-order USB CRC implementation, pin-level decoders, a separate queue representation, a one-clock timing mutation and cell simulation. There has been no physical board test. In particular these results do not validate pad jitter, metastability margins or compliance with USB or Ethernet electrical specifications.
+
+### Replay an existing layout
+
+Run the [replay workflow](https://github.com/spandan-kumar/tt-loom/actions/workflows/replay.yaml) with the numeric ID from a successful GDS run. It verifies the source files, hardening configuration and metadata against the layout artifact, feeds that artifact to the official TT gate simulator with the current tests and compares the two captured packet traces byte for byte with RTL. When those checks pass it installs the interactive demo alongside the standard TT layout viewer. An expired artifact requires a new GDS run.

@@ -1,0 +1,74 @@
+name: Replay routed design
+
+# Reuse an existing, checked TT layout when only firmware or tests change.
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Successful GDS workflow run ID from its URL
+        type: string
+        required: true
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check provenance and compare the physical inputs byte for byte
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.run_id }}
+        run: |
+          [[ "$RUN_ID" =~ ^[0-9]+$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" |
+            jq -e '.path == ".github/workflows/gds.yaml" and .conclusion == "success"'
+          gh run download "$RUN_ID" -n tt_submission -D checked
+          for f in info.yaml src/*.v src/config.json; do cmp "$f" "checked/$f"; done
+          echo "Replaying [GDS run $RUN_ID]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$RUN_ID)" >> "$GITHUB_STEP_SUMMARY"
+      - name: Pass the verified netlist and PDK lock to the official simulator
+        uses: actions/upload-artifact@v7
+        with:
+          name: tt_submission
+          path: checked/
+          if-no-files-found: error
+          include-hidden-files: false
+
+  replay:
+    needs: verify
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: TinyTapeout/tt-gds-action/gl_test@ttihp27a
+      - name: Compare recovered pin captures with RTL
+        run: |
+          python tools/capture.py
+          git diff --exit-code -- demo/traces.js
+
+  # Preserve TT's viewer at the root, with the pin demo under /demo/.
+  viewer:
+    needs: replay
+    runs-on: ubuntu-26.04
+    permissions:
+      actions: read
+      contents: read
+      pages: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+      - name: Include the capture viewer with the standard GDS viewer
+        env:
+          RUN_ID: ${{ inputs.run_id }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p gh-pages
+          cp -R demo examples gh-pages/
+          gh run download "$RUN_ID" -n gds_render -D render
+      - uses: actions/upload-artifact@v7
+        with:
+          name: gds_render
+          path: render/
+      - uses: TinyTapeout/tt-gds-action/viewer@ttihp27a
