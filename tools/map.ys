@@ -1,0 +1,7 @@
+read_verilog src/fifo.v src/engine.v src/project.v
+synth -top tt_um_spandan_loom -flatten -noabc
+dfflibmap -liberty build/typ.lib
+abc -liberty build/typ.lib
+clean
+stat -liberty build/typ.lib
+write_verilog -noattr -noexpr build/mapped.v

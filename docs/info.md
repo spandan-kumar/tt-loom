@@ -1,20 +1,22 @@
-<!---
-
-This file is used to generate your project datasheet. Please fill in the information below and delete any unused
-sections.
-
-You can also include images in this folder and reference them in the markdown. Each image must be less than
-512 kb in size, and the combined size of all images must be less than 1 MB.
--->
-
 ## How it works
 
-Explain how your project works
+Loom runs two independent 64-word programs on one clock. Each engine can
+drive four pins and read all eight. The engines exchange bytes through
+two eight-byte queues. The board host can independently load each program
+and supply or collect data while both run.
 
 ## How to test
 
-Explain how to use your project
+Use a 40 MHz clock. Hold ui_in at zero through reset. To issue a command,
+put the engine number on ui[6], command on ui[5:0] and invert ui[7].
+Keep inputs stable until uo[7] matches ui[7]. Read the reply on uo[6:0].
+
+Clear A with command 0x10. Send the six nibbles of 0x000110 in order
+from the most significant nibble, one command each. Send 0x11 to commit.
+Repeat for 0xc00000. Send 0x12 to start. A0 should stay high. Send 0x13
+to stop and release it. Reload programs after reset or deselection.
 
 ## External hardware
 
-List external hardware used in your project (e.g. PMOD, LED display, etc), if any
+A host with eight outputs and eight inputs is needed. Use a logic analyzer
+on the bidirectional pins and external pull-ups for open-drain buses.
