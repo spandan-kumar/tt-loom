@@ -4,6 +4,8 @@
 
 Send one command, then leave the host idle. Echo learns a pulse-width boundary from 40 unlabeled requests. The next frame drives two output lanes or a programmable response table. The [pin test](test/echo_test.py) trains on a recorded AM2302 reply and reads a DHT11 payload.
 
+[Run the calibration proof](docs/calibration.md#what-is-proved) with `python3 formal/calibration.py`. Six Yosys checks cover arbitrary pulse order, minimum support and timing margin.
+
 **[Turn a real sensor capture into a working emulator](docs/field.md)** · [Offline scope](demo/field.html)
 
 One recording teaches Loom to play a humidity sensor on engine B and read the result with Echo. All five bytes fit on the chip before playback. Run `python3 tools/sensor.py` or open `demo/field.html` after cloning. The lab tested the same learned threshold on 94 further recorded frames.

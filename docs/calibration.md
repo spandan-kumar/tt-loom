@@ -33,3 +33,16 @@ The 40-pulse format, two classes and the meaning of each class are supplied by d
 ## Competition between architectures
 
 Three Codex agent assignments independently implemented interval bounds, streaming centroids and a pair-width occupancy histogram. A common Icarus test applied the same frames to each RTL implementation and its functional CMOS5L mapping. The interval core and histogram both handled 1,240 positives and refused 800 negatives. Centroids missed six positive cases. The initial standalone estimates were 4,532, 3,810 and 5,947 µm² respectively. The interval design retained precise endpoints. Peer attacks then motivated the feasibility checks above. Estimates exclude placement and routing. See [pin tests](../test/echo_test.py) for the integrated design.
+
+## What is proved
+
+Run `python3 formal/calibration.py` with Yosys installed. The [harness](../formal/calibration.vh) adds reference counters and assertions in a temporary copy of the production fitter. Six SAT queries check two inductive arguments.
+
+* **Coverage and soundness.** Let the solver select any observed sample. After reset, the tracked sample stays inside its assigned interval as the endpoints expand. At lock, the two intervals admit centers separated by at least 12. The first center is the larger of 6 and the largest short minus two. The second is the smaller of 63 and the smallest long plus two. These same centers cover any selected sample with at most two ticks of error. Both classes have at least four observations.
+* **Recovery and margin.** Fix any allowed pair of centers. Each valid width can come from either center with up to two ticks of error. The first sample can belong to either population. The reference counts and intervals remain consistent after every valid pulse, idle cycle and clear. After 40 pulses, four or more observations per class guarantee lock. The threshold still separates future pulses with up to three ticks of error. Insufficient support gives a fault.
+
+These properties cover the synchronous fitter, including arbitrary arrival order. They do not prove what a sensor intended, the electrical behavior of a wire, or framing under noise. A separate simulation checks synchronization, framing, output enables and response timing.
+
+For a second test, the lab started the full RTL with one 7d command and a recorded AM2302 training frame. Without further commands, it replayed the 94 supported frames from the [transfer experiment](field.md). All 3,760 strobes matched a decoder comparing each mark with the preceding low. The test also ran at 0.50, 0.75, 1.15 and 1.35 times the recorded durations. Each run used a fresh training frame at the new scale. The threshold stays fixed within a run.
+
+The three agents contributed 23 peer challenges. After adding the center bounds, the selected core handled all ten supported positives and rejected eight distinguishable negatives. Three further negative examples were indistinguishable from allowed jittered signals and locked. Two wider-jitter examples were refused. The lab also weakened each of the lower timing bound, minimum support and interval update in turn. The proofs caught all three changes.

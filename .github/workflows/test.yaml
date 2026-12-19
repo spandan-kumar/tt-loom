@@ -23,9 +23,10 @@ jobs:
         shell: bash
         run: pip install -r test/requirements.txt
 
-      - name: Prove FIFO refinement and test the toolchain
+      - name: Prove FIFO refinement and calibration, then test the toolchain
         run: |
           yosys formal/fifo.ys
+          python formal/calibration.py
           python -m unittest discover -s test -p test_tools.py
 
       - name: Run tests
