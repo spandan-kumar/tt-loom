@@ -1,5 +1,9 @@
 # Loom Echo · teach a chip by probing another
 
+**[One frame teaches the chip](docs/calibration.md)**
+
+Send one command, then leave the host idle. Echo learns a pulse-width boundary from 40 unlabeled requests. The next frame drives two output lanes or a programmable response table. The [pin test](test/echo_test.py) trains on a recorded AM2302 reply and reads a DHT11 payload.
+
 **[Turn a real sensor capture into a working emulator](docs/field.md)** · [Offline scope](demo/field.html)
 
 One recording teaches Loom to play a humidity sensor on engine B and read the result with Echo. All five bytes fit on the chip before playback. Run `python3 tools/sensor.py` or open `demo/field.html` after cloning. The lab tested the same learned threshold on 94 further recorded frames.
@@ -20,8 +24,8 @@ This experimental branch adds a pulse-response scheduler. Probe a resettable dev
 
 ## Original Loom architecture
 
-[![RTL and formal](https://github.com/spandan-kumar/tt-loom/actions/workflows/test.yaml/badge.svg?branch=competition%2Fecho-field)](https://github.com/spandan-kumar/tt-loom/actions/workflows/test.yaml)
-[![Tiny Tapeout](https://github.com/spandan-kumar/tt-loom/actions/workflows/gds.yaml/badge.svg?branch=competition%2Fecho)](https://github.com/spandan-kumar/tt-loom/actions/workflows/gds.yaml)
+[![RTL and formal](https://github.com/spandan-kumar/tt-loom/actions/workflows/test.yaml/badge.svg?branch=competition%2Fecho-calibrate)](https://github.com/spandan-kumar/tt-loom/actions/workflows/test.yaml)
+[![Tiny Tapeout](https://github.com/spandan-kumar/tt-loom/actions/workflows/gds.yaml/badge.svg?branch=competition%2Fecho-calibrate)](https://github.com/spandan-kumar/tt-loom/actions/workflows/gds.yaml)
 
 **[Design story](docs/design.md)** · [Instruction set and host bus](docs/isa.md) · [Example programs](examples) · [Verification](docs/verification.md) · [Datasheet](docs/info.md)
 
@@ -33,7 +37,8 @@ This is an entry for the [Jane Street protocol emulator challenge](https://tinyt
 
 Open [demo/index.html](demo/index.html) locally after cloning. Pick any of 72 Ethernet bytes or eight USB bytes. The plots use recorded RTL samples. Select USB byte 2 to see where the serializer inserted an extra bit.
 
-The [Tiny Tapeout GDS, precheck and gate-level run](https://github.com/spandan-kumar/tt-loom/actions/runs/49101661726) used the same physical inputs on `competition/echo`. The relearning work changes host software, tests and documentation. The new replay was verified locally in RTL and functional mapped cells.
+The calibration branch changes RTL. Its physical results are tracked by the GDS badge above. The [earlier physical build](https://github.com/spandan-kumar/tt-loom/actions/runs/49101661726) covers the previous Echo design.
+
 
 ## Reproduce the results
 

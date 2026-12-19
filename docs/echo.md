@@ -6,6 +6,8 @@ An input can request a late reply and the very next input can request an earlier
 
 ## What learns, what executes
 
+[On-chip calibration](calibration.md) learns a two-class timing boundary. The full four-class model below uses host training.
+
 The Python host conducts active experiments on a resettable device and compiles the observations. The ASIC executes the result. The learner assumes a deterministic two-state device, with four contiguous input-width classes shared between states. Every high pulse of 1 to 63 clocks, separated by at least two low clocks, requests a pulse on A1, A2 or both. The delay from the first low sample is 4 to 31 clocks and the pulse lasts 1 to 31 clocks. State depends on the prior state and width class alone. The class limits and rule table are unknown to the learner.
 
 The learner uses at most 371 short reset queries under those assumptions. It probes equal widths first. If no equal pair exposes a change of state, every width that can distinguish the states leaves the reset state unchanged. This makes a triple x,y,x useful for detecting both orderings of an access width and a distinguishing width. The remaining trials need only neighboring widths and endpoints to cover all pairs of bins. Once a distinguishing width is known, append it after each tested transition to identify the successor state. Merge consecutive equivalent columns and pad redundant cuts to fit the fixed image.

@@ -8,6 +8,8 @@ The repository includes the assembler, a Python host, example programs and a wav
 
 An optional Echo mode replaces engine A with a learned pulse responder. Its host compiler infers a bounded two-state machine from black-box observations. Two 58-bit rolling schedules merge overlapping replies. Engine B can drive internal test pulses while A1 and A2 emit replies. See docs/echo.md for the full image format.
 
+Echo can also learn a pulse width threshold directly from 40 high pulses. With A0 low, send host command 0x7c. Alternate high pulses of 12 and 40 clocks with two low clocks between them. After twenty pairs the chip accepts a cut of 26. Subsequent short and long pulses produce three-clock strobes on A1 and A2 respectively. Command 0x7a leaves Echo mode. See docs/calibration.md for framed input and programmable replies.
+
 ## How to test
 
 Select the project and supply a 40 MHz clock. Hold ui_in at zero for several clocks during reset. For each operation put the engine number on ui[6], the command on ui[5:0] and toggle ui[7]. Keep the bus stable until uo[7] matches ui[7]. The reply is on uo[6:0].

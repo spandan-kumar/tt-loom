@@ -12,7 +12,10 @@ module tt_um_spandan_loom (
     wire [6:0] answer_a, answer_b, echo_status;
     reg echo_mode, loopback;
     wire access = req != ack;
-    wire enter = access && (payload == 7'h78 || payload == 7'h7b);
+    // 7c/7d enter with built-in strobes. 7e/7f calibrate a loaded table.
+    wire preset = rst_n && ena && access && payload[6:1] == 6'h3e;
+    wire teach = access && payload[6:1] == 6'h3f;
+    wire enter = preset || (access && (payload == 7'h78 || payload == 7'h7b));
     wire leave = access && payload == 7'h7a;
     wire arm = access && payload == 7'h79;
     wire echo_write = access && echo_mode && !payload[6];
@@ -28,9 +31,9 @@ module tt_um_spandan_loom (
             {req_meta, req_sync, req, ack} <= {ui_in[7], req_meta, req_sync, req};
             if (enter) begin
                 echo_mode <= 1;
-                loopback <= payload[0];
+                loopback <= payload == 7'h7b;
             end else if (leave) echo_mode <= 0;
-            if (access) reply <= echo_mode && (!payload[6] || arm) ?
+            if (access) reply <= echo_mode && (!payload[6] || arm || teach) ?
                                 echo_status : payload[6] ? answer_b : answer_a;
         end
     end
@@ -47,7 +50,7 @@ module tt_um_spandan_loom (
     assign enables[3:0] = echo_mode ? echo_oe : a_oe;
     loom_echo echo (
         .clk(clk), .active(active && echo_mode), .clear(enter || leave),
-        .write(echo_write), .arm(arm), .chunk(payload[5:0]),
+        .write(echo_write), .arm(arm), .preset(preset), .teach(teach), .chunk(payload[5:0]),
         .source(loopback ? uio_out[4] : uio_in[0]),
         .out(echo_out), .oe(echo_oe), .status(echo_status)
     );

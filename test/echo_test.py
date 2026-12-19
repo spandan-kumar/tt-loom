@@ -199,3 +199,112 @@ async def field_sensor(d):
     output = ROOT / "test/output"
     output.mkdir(exist_ok=True)
     (output / "field.json").write_text(json.dumps(records, sort_keys=True))
+
+
+@cocotb.test()
+async def calibration(d):
+    """No host access between the first training sample and the last answer."""
+    from sensor import packets
+    from itertools import groupby
+
+    bus = Bus(d)
+    await bus.reset()
+
+    async def enter(code):
+        d.uio_in.value = 0
+        await bus.cmd(code)
+        await bus.tick(5)
+        assert int(d.uio_oe.value) == 0
+
+    async def stream(data, training=False):
+        out, enables = [], []
+        for level in data:
+            d.uio_in.value = level
+            await bus.tick()
+            out.append(int(d.uio_out.value))
+            enables.append(int(d.uio_oe.value))
+        if training:
+            assert not any(out)
+        return out, enables
+
+    def pulses(ws, gap=2):
+        return [v for w in ws for v in [1]*w+[0]*gap]
+
+    for word, decision in [
+        ([7, 15]*20, 1), ([12]*40, 1), ([18]*37+[49]*3, 1),
+        ([18, 31, 46]*13+[18], 1), ([11, 19]*20, 79),
+        ([63, 4]*20, 97),
+    ]:
+        await enter(0x7c)
+        _, oe = await stream(pulses(word[:-1]), True)
+        assert not any(oe) and await bus.cmd(0) == 0
+        _, oe = await stream(pulses(word[-1:], 9), True)
+        assert not any(oe[:word[-1]+3])
+        assert oe[-1] == (0 if decision == 1 else 6)
+        assert await bus.cmd(0) == decision
+        if decision == 1:
+            _, oe = await stream(pulses([10, 50]*20), True)
+            assert not any(oe) and await bus.cmd(0) == 1
+
+    # Exercise exact equality and the very first post-training event.
+    await enter(0x7c)
+    training = pulses([12, 40]*20, 1)
+    test = pulses([26, 27, 63, 80, 1], 9)
+    out, oe = await stream(training + test)
+    want = [0]*len(out)
+    pos = len(training)
+    for w in [26, 27, 63, 80, 1]:
+        pos += w
+        want[pos+4:pos+7] = [2 if w <= 26 else 4]*3
+        pos += 9
+    assert out == want
+    assert all(x == 6 for x in oe[-len(test)+5:])
+    assert await bus.cmd(0) == 64+26
+
+    # Custom actions use the first two columns of each state. The threshold
+    # in the image deliberately conflicts with the threshold on the wire.
+    await enter(0x78)
+    assert await bus.cmd(0x7e) == 64
+    profile = dict(cuts=[1, 2, 3], rules=[
+        [1, 1, 6, 4], [0, 3, 8, 3], [0, 3, 6, 4], [0, 3, 6, 4],
+        [0, 2, 7, 5], [0, 2, 4, 3], [0, 3, 6, 4], [0, 3, 6, 4]])
+    for c in commands(profile)[1:-1]:
+        await bus.cmd(c)
+    await bus.cmd(0x7e)
+    training = pulses([10, 36]*20, 4)
+    seq = [23, 24, 24, 12, 12]
+    out, _ = await stream(training + pulses(seq, 16))
+    want = [0]*len(out)
+    pos, state = len(training), 0
+    for width in seq:
+        state, mask, delay, span = profile["rules"][4*state + (width > 23)]
+        pos += width
+        want[pos+delay:pos+delay+span] = [mask*2]*span
+        pos += 16
+    assert out == want and await bus.cmd(0) == 64+23
+
+    # A real capture includes wake, turnaround, acknowledgement, and stop.
+    # The first frame trains. The next frame changes the payload.
+    captures = ROOT / "examples/field"
+    def wire(frame):
+        return [v for i, n in enumerate(frame[:-1]) for v in [i & 1]*n] + [1]*96
+
+    f = next(packets(captures / "am2302_1mhz.sr"))
+    g = next(packets(captures / "dht11_1mhz.sr"))
+    await enter(0x7d)
+    interrupted = wire(f)[:1500] + [1]*64
+    first = interrupted + wire(f)
+    second = wire(g)
+    out, oe = await stream(first + second)
+    assert not any(out[:len(first)])
+    assert not any(oe[:len(first)-150]) and oe[-1] == 6
+    # Widths above 63 saturate in hardware.
+    mark = f[5:84:2]
+    cut = (max(n for n in mark if n < 50) + 63)//2
+    assert await bus.cmd(0) == 64+cut
+    levels = out[len(first):]
+    symbols = [k for k, group in groupby(levels) if k]
+    assert symbols == [4 if n > cut else 2 for n in g[5:84:2]]
+    assert len(symbols) == 40 and sum(x != 0 for x in levels) == 120
+    await bus.cmd(0x7a)
+    assert int(d.uio_oe.value) == 0

@@ -3,13 +3,13 @@
 `default_nettype none
 // Shares synchronized host command strobes with Loom.
 module loom_echo (
-    input wire clk, active, clear, write, arm, source,
+    input wire clk, active, clear, write, arm, preset, teach, source,
     input wire [5:0] chunk,
     output wire [3:0] out, oe,
     output wire [6:0] status
 );
     reg pin_meta, pin_sync;
-    reg running;
+    reg running, learning, framed, builtin_mode;
     reg [4:0] count;
     reg [129:0] image;
 
@@ -23,16 +23,23 @@ module loom_echo (
     always @(posedge clk) begin
         if (!active || clear) begin
             count <= 0;
-            running <= 0;
+            running <= preset;
+            learning <= preset;
+            framed <= preset && chunk[0];
+            builtin_mode <= preset;
         end else if (!running) begin
             if (write && count < 22) begin
                 image <= {image[123:0],chunk};
                 count <= count + 1'b1;
             end
-            if (arm && count == 22) running <= 1;
+            if ((arm || teach) && count == 22) begin
+                running <= 1;
+                learning <= teach;
+                framed <= teach && chunk[0];
+            end
         end
     end
-    assign status = {1'b1,running,count};
+
 
     // No queue or timestamps. The front of each 58-bit register directly
     // drives the current sample. A contribution at F+d spends d-4 shifts
@@ -49,11 +56,54 @@ module loom_echo (
     reg [5:0] width;
     reg [1:0] symbol;
     reg event_valid, state;
-    wire [13:0] row = rows[{state,symbol}];
+    // The fixed responder emits one three-clock strobe at F+4.
+    wire [13:0] row = builtin_mode ?
+                      {1'b0, symbol[0] ? 2'b10 : 2'b01, 5'd0, 6'd3} :
+                      rows[{state,symbol}];
     reg [1:0] mask;
     reg [4:0] lo;
     reg [5:0] hi;
     reg [57:0] ribbon0, ribbon1;
+
+    // In framed mode a long low starts a new packet. Exclude the
+    // release and acknowledgment highs, then count exactly 40 data highs.
+    reg [7:0] low_run;
+    reg [5:0] remaining;
+    wire wake = !pin_sync && low_run == 191;
+    wire fall = !pin_sync && width != 0;
+    wire data_slot = !framed || (remaining != 0 && remaining <= 40);
+    wire accepted = fall && data_slot;
+    wire clear_path = !active || clear || !running;
+    always @(posedge clk) begin
+        if (clear_path) width <= 0;
+        else if (!pin_sync) width <= 0;
+        else if (width != 63) width <= width + 1'b1;
+        if (clear_path || !framed) begin
+            low_run <= 0;
+            remaining <= 0;
+        end else begin
+            if (pin_sync) low_run <= 0;
+            else if (!(&low_run)) low_run <= low_run + 1'b1;
+            if (wake) remaining <= 42;
+            else if (fall && remaining != 0) remaining <= remaining - 1'b1;
+        end
+    end
+
+    wire ready, fault;
+    wire [5:0] learned_cut;
+    reg locked;
+    // An interrupted first frame never spills training data into the next.
+    calibration fitter(
+        .clk(clk), .clear(clear_path || !learning || (wake && framed && !ready && !fault)),
+        .valid(accepted), .width(width), .ready(ready), .fault(fault), .cut(learned_cut)
+    );
+    always @(posedge clk) begin
+        if (clear_path || !learning) locked <= 0;
+        else locked <= ready;
+    end
+    wire drive = running && (!learning || locked);
+    assign status = learning ? (locked ? {1'b1,learned_cut} : {6'd0,fault}) :
+                    {1'b1,running,count};
 
     // Half-open interval [lo, hi), described as two thermometers.
     wire [57:0] span;
@@ -66,8 +116,7 @@ module loom_echo (
     end endgenerate
 
     always @(posedge clk) begin
-        if (!active || clear || !running) begin
-            width <= 0;
+        if (clear_path || !drive) begin
             symbol <= 0;
             event_valid <= 0;
             state <= 0;
@@ -78,10 +127,9 @@ module loom_echo (
             ribbon1 <= 0;
         end else begin
             // F+2. pin_sync now contains the first low sample.
-            if (!pin_sync) width <= 0;
-            else if (width != 63) width <= width + 1'b1;
-            event_valid <= !pin_sync && width != 0;
-            symbol <= (width <= cut0) ? 0 :
+            event_valid <= accepted;
+            symbol <= learning ? {1'b0, width > learned_cut} :
+                      (width <= cut0) ? 0 :
                       (width <= cut1) ? 1 :
                       (width <= cut2) ? 2 : 3;
             // F+3. Read one transition and update the FSM.
@@ -98,6 +146,6 @@ module loom_echo (
     end
 
     assign out = {1'b0,ribbon1[0],ribbon0[0],1'b0};
-    assign oe = (active && running) ? 4'h6 : 0;
+    assign oe = (active && drive) ? 4'h6 : 0;
 endmodule
 `default_nettype wire
