@@ -72,7 +72,7 @@ def peripheral(bits, revision):
     return bytes(output)
 
 
-def demonstrate(revision="toggle"):
+def demonstrate(revision="toggle", *, examples=True):
     original = learn_pins(lambda b: peripheral(b, "sticky"))
     seeds = [
         [(10, 47), (15, 47), (15, 47), (13, 1)],
@@ -80,15 +80,16 @@ def demonstrate(revision="toggle"):
         [(11, 47), (11, 48), (16, 1)],
         [(13, 46), (10, 47), (20, 47), (16, 47), (10, 1)],
     ]
-    result = relearn(lambda b: peripheral(b, revision), original, seeds, loopback=True)
+    result = relearn(lambda b: peripheral(b, revision), original, seeds if examples else (), loopback=True)
     return original, result
 
 
 if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--out", type=Path, help="write a new .loom file")
+    cli.add_argument("--no-examples", action="store_true", help="withhold all usage examples")
     args = cli.parse_args()
-    initial, result = demonstrate()
+    initial, result = demonstrate(examples=not args.no_examples)
     for number, trial in enumerate(result["rounds"], 1):
         failure = trial["failure"]
         print("Round", number, "retained", trial["retained"], "prior traces")
@@ -115,7 +116,8 @@ if __name__ == "__main__":
     print(len(assemble(source)), "engine B instructions,", len(levels), "cycles")
     print("Old profile", commands(initial, True))
     print("Relearned profile", result["commands"])
-    _, negative = demonstrate("counter")
+    print("Resets", result["cost"]["calls"], "ticks", result["cost"]["ticks"])
+    _, negative = demonstrate("counter", examples=not args.no_examples)
     if "commands" in negative:
         raise SystemExit("counter unexpectedly accepted")
     print("Four-state control", negative["status"], negative["reason"])

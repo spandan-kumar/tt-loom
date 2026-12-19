@@ -4,6 +4,8 @@
 
 Two writes exposed a protocol change. The host learned the new behavior and compiled the failure into a 14-instruction regression test. Engine B asks the questions and displays the reference. Echo answers from its new image. Run `python3 tools/selftest.py` or open `demo/repair.html` after cloning to compare both simulations.
 
+**Try it without examples.** Run `python3 tools/selftest.py --no-examples`. Given only the old profile and access to resettable pins, the host discovers which two writes and read expose the change. [Why pairs miss it and 63 extra checks suffice under the two-state model](docs/relearn.md#take-the-usage-examples-away).
+
 **[Try the learned peripheral demo](docs/echo.md)** · [Frozen baseline zero](https://github.com/spandan-kumar/tt-loom/tree/baseline-zero)
 
 **[Try preflight](docs/echo.md#test-a-device-before-loading-it)** with `python3 tools/teach.py`. See two devices agree in training, then watch one fail a two-pulse test.

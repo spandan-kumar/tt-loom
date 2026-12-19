@@ -39,7 +39,24 @@ The starting model has no claim on future samples. After finding a mismatch, the
 
 For a wrong settled reply, replace successive prefixes of the failing input with the model's representative paths. Where that substitution changes the reply, two histories merged by the current table have different futures. The remaining suffix distinguishes them. The host uses this suffix to classify successor states for all 63 widths and repeats until the table is closed. This is a bounded application of active Mealy machine learning. The same idea can be used with more storage in the lab.
 
-Each round starts by checking previously collected observations from the current device revision. A repeated table, an unstable response, too many states or width regions, a malformed capture or a depleted budget prevents command emission. Attempts default to at most 12 rounds, 30,000 resets and 20 million samples. This demo used 12,907 resets and 5,671,262 clocks. A fresh fit with [learn_pins](../tools/learn.py) is much cheaper under its original model assumptions. The extra work here tests the revised behavior, searches for exceptions and leaves a reproducible explanation of the change.
+Each round starts by checking previously collected observations from the current device revision. A repeated table, an unstable response, too many states or width regions, a malformed capture or a depleted budget prevents command emission. Attempts default to at most 12 rounds, 30,000 resets and 20 million samples. This demo used 12,921 resets and 5,689,623 clocks. A fresh fit with [learn_pins](../tools/learn.py) is much cheaper under its original model assumptions. The extra work here tests the revised behavior, searches for exceptions and leaves a reproducible explanation of the change.
+
+## Take the usage examples away
+
+Run `python3 tools/selftest.py --no-examples`. The host still has the prior profile. With no sample transactions it discovers **47, 47, 1** by itself. The repair takes 4,494 resets and produces the same new image. This time every gap is 64 clocks, so the first error is at sample 293 and the generated test takes 479 clocks. The interactive replay above uses the shorter workload gaps.
+
+Why would all 3,969 ordered pairs miss the change? A second write changes the flag silently. Only a later read reveals its value. The host finds a request A that reaches the second state and a read R whose reply distinguishes the states. It asks **A, x, R** for each of the 63 possible widths x. The read reveals the destination of every transition out of that second state.
+
+### Where the argument holds
+
+Assume reliable reset, deterministic behavior, at most two reachable states and one fixed additive reply per state and width. With 64 idle clocks the replies finish before the next input. Under these assumptions agreement on the pairs and the extra triples implies agreement on arbitrarily long words.
+
+- If the candidate has one observable state, every reachable teacher state is at most one step from reset. The pairs test every reply from each such state.
+- Otherwise the read from reset and the read after A differ. A matching teacher must therefore have two distinct states. The read identifies which one it occupies. The pairs test every reply and successor from reset. The triples do the same from the other state. Induction then gives identical replies, including their masks, delays and durations. With additive scheduling, combining these replies at shorter gaps preserves agreement.
+
+[The host test](../test/test_tools.py) also compares all 65,536 ordered pairs of two-state machines with two inputs and two output values against an independent reachable-state traversal. Pairs alone miss 432 inequivalent comparisons. The extra probes close all 432 on that small alphabet.
+
+The assumptions matter. A four-state counter can imitate the toggle through every triple. The host also repeats A three through sixteen times before reading. This catches the demo counter and withholds the image. Longer histories can still defeat a finite search. Usage examples remain useful for devices with exceptions tied to a particular sequence or gap.
 
 ## Bring another device
 

@@ -151,3 +151,59 @@ class Relearning(unittest.TestCase):
                                       [[(5, 47), (5, 47), (9, 1)]])
         self.assertEqual(result["reason"], "repeated hypothesis")
         self.assertNotIn("commands", result)
+
+    def test_change_with_no_usage_examples(self):
+        from selftest import peripheral
+        from learn import learn_pins
+        from relearn import relearn, spaced, state_checks
+        from guard import expand
+        old = learn_pins(lambda b: peripheral(b, "sticky"))
+        changed = lambda b: peripheral(b, "toggle")
+        checks = list(state_checks(expand(old)))
+        self.assertEqual(checks, [spaced((47, w, 1)) for w in range(1, 64)])
+        result = relearn(changed, old)
+        self.assertEqual(result["rounds"][0]["failure"]["word"], spaced((47, 47, 1)))
+        self.assertEqual(result["status"], "finite-pass")
+        self.assertEqual(expand(result["profile"]), expand(learn_pins(changed)))
+
+        counter = relearn(lambda b: peripheral(b, "counter"), old)
+        self.assertNotIn("commands", counter)
+        self.assertEqual(counter["reason"], "state budget exceeded")
+
+    def test_two_symbol_state_checks(self):
+        """All 256 binary-input, binary-output machines with two states."""
+        from itertools import product
+        from relearn import state_checks
+
+        def reply(machine, word):
+            state, outputs = 0, []
+            for w in word:
+                state, value = machine[state][w - 1]
+                outputs.append(value)
+            return outputs
+
+        def equivalent(a, b):
+            reachable = [(0, 0)]
+            for left, right in reachable:
+                for (l, x), (r, y) in zip(a[left], b[right]):
+                    if x != y:
+                        return False
+                    if (l, r) not in reachable:
+                        reachable.append((l, r))
+            return True
+
+        machines = [(m[:2], m[2:]) for m in product(list(product(range(2), repeat=2)), repeat=4)]
+        pairs = list(product((1, 2), repeat=2))
+        misses = 0
+        for a in machines:
+            # Map all remaining widths to symbol 2, then keep one of each check.
+            padded = [row + (row[-1],) * 61 for row in a]
+            extra = [tuple(w for _, w in word) for word in state_checks(padded)
+                     if word[1][1] <= 2]
+            for b in machines:
+                passes = all(reply(a, p) == reply(b, p) for p in pairs)
+                same = equivalent(a, b)
+                misses += int(passes and not same)
+                self.assertEqual(passes and all(reply(a, p) == reply(b, p) for p in extra),
+                                 same, (a, b))
+        self.assertEqual(misses, 432)

@@ -111,6 +111,31 @@ def identity(rows):
     return sha256(json.dumps(rows, separators=(",", ":")).encode()).hexdigest()
 
 
+def state_checks(rows, *, stress=False):
+    """Complete the reset-pair sweep for deterministic two-state teachers.
+
+    A reaches state 1 and R distinguishes it from reset by its reply.
+    The pairs (x,R) already check every successor from reset.  Check
+    (A,x,R) to observe every successor from the other state as well.
+    Without A or R the prediction has just one observable state.
+    """
+    if len(rows) != 2:
+        return
+    access = next((w for w in WIDTHS if rows[0][w - 1][0] == 1), None)
+    read = next(
+        (w for w in WIDTHS if tuple(rows[0][w - 1][1:]) != tuple(rows[1][w - 1][1:])),
+        None,
+    )
+    if access and read:
+        for w in WIDTHS:
+            yield spaced((access, w, read))
+        # Outside the two-state guarantee, a hidden counter can agree on
+        # every triple. Stress repeated entry and check its visible state.
+        if stress:
+            for count in range(3, 17):
+                yield spaced((access,) * count + (read,))
+
+
 class Experiment:
     def __init__(self, probe, max_calls, max_ticks):
         self.meter = ProbeMeter(
@@ -209,7 +234,7 @@ class Experiment:
 
     def contradiction(self, rows, seeds):
         seen = set()
-        for stream in (list(self.pins), tests(seeds)):
+        for stream in (list(self.pins), tests(seeds), state_checks(rows, stress=True)):
             for word in stream:
                 if word in seen:
                     continue
