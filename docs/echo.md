@@ -1,5 +1,7 @@
 # Echo · teach one device to impersonate another
 
+[Relearn a changed peripheral and compile its failing test onto engine B](relearn.md).
+
 An input can request a late reply and the very next input can request an earlier one. A program that waits for the first deadline can miss the second request. Echo records a promise to drive a pin on particular future clocks. Two 58-bit shift registers hold all outstanding promises, including overlapping ones. The state transition commits in input order even if replies come out in reverse order. A simultaneous high on the same pin merges by OR. This representation cannot withdraw an earlier promise.
 
 ## What learns, what executes

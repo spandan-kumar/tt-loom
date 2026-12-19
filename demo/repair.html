@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Loom Echo · Teach the missing transition</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f5ee;color:#182f35;font:16px/1.52 system-ui,sans-serif}main{max-width:1040px;padding:28px 22px 60px;margin:auto}
+header,.row,nav{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}header{border-bottom:1px solid #a5b7b4;padding-bottom:12px;font:600 13px monospace;letter-spacing:.08em}
+h1{font-size:clamp(30px,5vw,52px);letter-spacing:-.05em;line-height:1.06;margin:28px 0 12px}p{max-width:76ch;margin:10px 0}a{color:inherit}article{background:#102f35;border-radius:16px;padding:clamp(14px,2.5vw,26px);margin:24px 0 18px;color:#eef8ed}
+button{border:1px solid #65908e;border-radius:7px;cursor:pointer;background:transparent;color:#d8eae6;padding:9px 15px;font:600 14px system-ui}button[aria-pressed=true]{background:#ccffab;color:#133b31;border-color:#ccffab}button:hover{border-color:#fff}
+nav{gap:6px}svg{display:block;width:100%;min-width:620px;cursor:crosshair}.scope{overflow:auto;margin:15px 0 5px}input{width:100%;accent-color:#ccffab;cursor:pointer}output{font:15px monospace;color:#ccffab}b{font-variant-numeric:tabular-nums}#metric{font-weight:700;color:#ffae7f}
+section{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;margin-top:30px}section div{border-top:2px solid #50877b;padding-top:12px}section p,footer{font-size:14px}small{color:#a8ccc9}footer{margin:22px 0}details{padding:14px 0;border-bottom:1px solid #b4c4bd}summary{cursor:pointer;font-weight:650}pre{overflow:auto}
+@media(max-width:680px){section{grid-template-columns:1fr}main{padding:20px 14px}h1{font-size:36px}}
+</style>
+<main>
+<header><span>LOOM / ECHO</span><span>PIN REPLAY &nbsp; 01</span></header>
+<h1>Two writes changed the answer.</h1>
+<p>A 47-clock pulse used to set a flag. A new peripheral toggles it. A single write followed by a read still works. Send two writes and read the flag to expose the missing transition.</p>
+<article>
+<div class="row">
+<nav aria-label="Choose Echo image"><button id="old" aria-pressed="true">Original</button><button id="new" aria-pressed="false">Relearned</button></nav>
+<span id="metric"></span>
+<button id="span" aria-pressed="true">Zoom to read</button>
+</div>
+<div class="scope"><svg viewBox="0 0 920 268" role="img" aria-label="Clock samples of request, reference and Echo lane outputs"></svg></div>
+<input type="range" id="cursor" aria-label="Selected replay clock">
+<div class="row"><output id="value"></output><small>Use arrow keys for single clocks</small></div>
+</article>
+<p><b>Both engines run the test.</b> Engine B drives the requests and displays the captured teacher reply. Echo receives only the requests. The two outputs can be compared on adjacent pin groups, with no host activity during replay.</p>
+<section>
+<div><b>01 &nbsp; Find the error</b><p>The host removes unnecessary requests. Two long writes and a one-clock read reproduce the disagreement. Orange marks every incorrect sample.</p></div>
+<div><b>02 &nbsp; Test a simpler model</b><p>A model with no memory gets the double write right. It fails on a single write. The one-clock read distinguishes those two histories.</p></div>
+<div><b>03 &nbsp; Split the states</b><p>The host learns the two possible states, then retests old observations and new sequences. One bit changes in the image. Both runs use identical RTL.</p></div>
+</section>
+<details><summary>Engine B replay program</summary><p>B0 supplies the request. B1 and B2 carry the teacher response, shifted one clock to match the internal sampling path. Echo drives A1 and A2. Each instruction holds its value for the indicated number of clocks.</p><pre id="source"></pre></details>
+<details><summary>What the test covers</summary><p id="budget"></p><p>These are recorded digital simulations. The page switches between captured traces. Coverage is finite and assumes deterministic reset. The host rejects a separate four-state counter that exceeds this target's capacity.</p></details>
+<footer><a href="../docs/relearn.md">How to reproduce this result</a> &nbsp; / &nbsp; <a href="index.html">Ethernet and USB traces</a></footer>
+</main>
+<script id="capture" type="application/json">{"after": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 0, 0, 0, 0, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "bad": [145, 146, 147, 148, 149, 150, 151, 152, 153, 154], "before": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 0, 0, 0, 0, 0, 4, 4, 4, 4, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "cost": {"calls": 12907, "longest": 2472, "sha256": "1969c6b42e1fe1ef9fecf18cc3044a5043de3137461feebb034b81d6fcf593ee", "ticks": 5671262}, "levels": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 2, 2, 2, 2, 2, 2, 2, 2, 3, 3, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 2, 2, 2, 2, 2, 2, 3, 2, 2, 2, 0, 0, 0, 0, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "rounds": [{"calls": 10, "failure": {"observed": 2, "predicted": 0, "tick": 144, "word": [[15, 47], [15, 47], [13, 1]]}, "image": "c239daaaf360c9e110ca0cedf0c6a70917483e7bfb9df650c8e82101ddb4c665", "retained": 0, "states": 2}, {"calls": 77, "failure": {"observed": 0, "predicted": 2, "tick": 82, "word": [[15, 47], [13, 1]]}, "image": "f420eb1301a9e01b8600e0e3d54bf021bb2577e8d6f363301709fde9826bcba8", "retained": 71, "split": {"left": [47], "right": [], "suffix": [1]}, "states": 1}, {"calls": 12901, "failure": null, "image": "5d12cb6ffa04252cf6e3adcdea7717bcb69669ed0f9a4f80b7808093054e4ada", "retained": 261, "states": 2}], "source": "drive 7 0 @15\ndrive 7 1 @47\ndrive 7 0 @7\ndrive 7 2 @8\ndrive 7 3 @2\ndrive 7 1 @45\ndrive 7 0 @7\ndrive 7 2 @6\ndrive 7 3 @1\ndrive 7 2 @3\ndrive 7 0 @4\ndrive 7 2 @10\ndrive 7 0 @175\nhalt\n", "word": [[15, 47], [15, 47], [13, 1]]}</script>
+<script>
+const el=id=>document.getElementById(id), data=JSON.parse(el("capture").textContent);
+const svg=document.querySelector("svg"), cursor=el("cursor"), teacher=data.levels.map(n=>n&6);
+let revised=false, zoom=true, t=data.bad[0],start,stop;
+function render(){
+ const pins=revised?data.after:data.before;
+ start=zoom?data.bad[0]-18:0;stop=zoom?data.bad.at(-1)+15:data.levels.length-1;
+ t=Math.max(start,Math.min(t,stop));cursor.min=start;cursor.max=stop;cursor.value=t;
+ const dx=740/(stop-start+1),x=i=>152+(i-start)*dx;
+ const count=pins.filter((v,i)=>v!==teacher[i]).length;
+ el("metric").textContent=count+" / "+pins.length+" clocks wrong";
+ el("metric").style.color=count?"#ffae7f":"#ccffab";
+ for(const [id,on] of [["old",!revised],["new",revised],["span",zoom]])el(id).setAttribute("aria-pressed",on);
+ let s='<g font-family="monospace" font-size="13" fill="#d9ede9">';
+ for(let i=start;i<=stop;i++){
+  if(pins[i]!==teacher[i])s+='<rect x="'+x(i)+'" y="8" width="'+(dx+.2)+'" height="225" fill="#ff854e" opacity=".21"/>';
+  if(i%(zoom?5:30)===0)s+='<path stroke="#416063" d="M'+x(i)+' 8v225"/><text x="'+x(i)+'" y="254">'+i+'</text>';
+ }
+ [["Request B0",data.levels,1],["Teacher B1",teacher,2],["Echo A1",pins,2],["Teacher B2",teacher,4],["Echo A2",pins,4]].forEach(([name,series,bit],j)=>{
+  const y=42+44*j,col=["#fff1bc","#71d9ff","#ccffab","#71d9ff","#ccffab"][j];
+  let p="M152 "+(y-((series[start]&bit)?22:0));
+  for(let i=start+1;i<=stop;i++)if((series[i]^series[i-1])&bit)p+="H"+x(i)+"V"+(y-((series[i]&bit)?22:0));
+  s+='<text x="9" y="'+(y-5)+'" fill="'+col+'">'+name+'</text><path d="'+p+'H892" fill="none" stroke="'+col+'" stroke-width="2.4"/>';
+ });
+ svg.innerHTML=s+'<text x="9" y="254">Clock</text><path d="M'+(x(t)+dx/2)+' 6v230" stroke="#fff" stroke-dasharray="4 3"/></g>';
+ const lane=v=>["low","1","2","1+2"][v>>1];
+ el("value").textContent="Clock "+t+"   /   Teacher "+lane(teacher[t])+"   /   Echo "+lane(pins[t]);
+}
+el("old").onclick=()=>{revised=false;render()};el("new").onclick=()=>{revised=true;render()};
+el("span").onclick=()=>{zoom=!zoom;render()};cursor.oninput=()=>{t=+cursor.value;render()};
+svg.onclick=e=>{const r=svg.getBoundingClientRect();t=start+Math.floor(((e.clientX-r.left)*920/r.width-152)/740*(stop-start+1));render()};
+el("source").textContent=data.source;
+el("budget").textContent="The run used "+data.cost.calls.toLocaleString("en-US")+" reset queries and "+data.cost.ticks.toLocaleString("en-US")+" sampled clocks. The original host mismatch at tick "+data.rounds[0].failure.tick+" appears one clock later in loopback.";
+render();
+</script>
+</html>

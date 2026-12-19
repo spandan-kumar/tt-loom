@@ -81,3 +81,73 @@ class Preflight(unittest.TestCase):
         for res in (teach(demo(2), max_calls=2), teach(lambda bits: bytes([8])*len(bits))):
             self.assertIn(res["status"], ("inconclusive", "rejected"))
             self.assertNotIn("commands", res)
+
+
+class Relearning(unittest.TestCase):
+    def test_revision(self):
+        from selftest import demonstrate, compile_test, peripheral
+        from relearn import encode, predict
+        from guard import expand
+        from echo import commands
+        initial, result = demonstrate()
+        self.assertEqual(result["status"], "finite-pass")
+        self.assertEqual(result["commands"], commands(result["profile"], True))
+        rounds = result["rounds"]
+        self.assertEqual(len(rounds), 3)
+        self.assertEqual(len({r["image"] for r in rounds}), 3)
+        self.assertGreater(rounds[2]["retained"], rounds[1]["retained"])
+        self.assertEqual(rounds[1]["split"]["suffix"], (1,))
+        for step in rounds[:-1]:
+            word = step["failure"]["word"]
+            want = peripheral(encode(word), "toggle")
+            self.assertEqual(predict(expand(result["profile"]), word), want)
+        word = rounds[0]["failure"]["word"]
+        want = peripheral(encode(word), "toggle")
+        self.assertNotEqual(predict(expand(initial), word), want)
+        src, levels = compile_test(word, want)
+        self.assertEqual(src, example("repair"))
+        self.assertEqual(bytes(x & 1 for x in levels), encode(word))
+        self.assertEqual(bytes(x & 6 for x in levels), bytes(1) + want[:-1])
+        with self.assertRaises(ValueError):
+            compile_test(word, want[:-1])
+        with self.assertRaises(ValueError):
+            compile_test([(2, 1)] * 33, bytes(291))
+
+    def test_bounded_refusal(self):
+        from selftest import demonstrate, peripheral
+        from relearn import relearn
+        from learn import learn_pins
+        before, failed = demonstrate("counter")
+        self.assertEqual(failed["reason"], "state budget exceeded")
+        self.assertNotIn("commands", failed)
+        probe = lambda bits: peripheral(bits, "toggle")
+        seed = [[(5, 47), (5, 47), (5, 1)]]
+        for limits in (dict(max_rounds=1), dict(max_ticks=5), dict(max_calls=1)):
+            report = relearn(probe, before, seed, **limits)
+            self.assertEqual(report["status"], "inconclusive")
+            self.assertNotIn("commands", report)
+        for bad in [lambda b: bytes([8]) * len(b), lambda b: bytes()]:
+            result = relearn(bad, before)
+            self.assertEqual(result["status"], "rejected")
+            self.assertNotIn("commands", result)
+        seen = set()
+        def unstable(bits):
+            out = probe(bits)
+            if bytes(bits) in seen:
+                return bytes(len(bits))
+            seen.add(bytes(bits))
+            return out
+        self.assertIn("unstable", relearn(unstable, before, seed)["reason"])
+
+    def test_no_repeat(self):
+        from unittest.mock import patch
+        import relearn
+        from selftest import peripheral
+        from learn import learn_pins
+        from guard import expand
+        initial = learn_pins(lambda b: peripheral(b, "sticky"))
+        with patch.object(relearn.Experiment, "close", return_value=(expand(initial), [])):
+            result = relearn.relearn(lambda b: peripheral(b, "toggle"), initial,
+                                      [[(5, 47), (5, 47), (9, 1)]])
+        self.assertEqual(result["reason"], "repeated hypothesis")
+        self.assertNotIn("commands", result)

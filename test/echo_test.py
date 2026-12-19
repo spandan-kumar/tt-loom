@@ -97,3 +97,41 @@ async def echo_loopback(d):
         assert int(d.uio_oe.value)==22
     await bus.cmd(0x78)
     assert int(d.uio_oe.value)&6==0
+
+
+@cocotb.test()
+async def counterexample_loopback(d):
+    """No host interaction while B plays the question and expected reply."""
+    from selftest import demonstrate, compile_test, peripheral
+    from relearn import encode
+    before, result = demonstrate()
+    failure = result["rounds"][0]["failure"]
+    bits = encode(failure["word"])
+    source, levels = compile_test(failure["word"], peripheral(bits, "toggle"))
+    assert source == (ROOT / "examples/repair.loom").read_text()
+    bus = Bus(d)
+    await bus.reset()
+    captures = []
+    for profile in (before, result["profile"]):
+        await bus.load(assemble(source), 1)
+        await configure(bus, profile, True)
+        await bus.cmd(18, 1)
+        pins = []
+        for expected in levels:
+            await bus.tick()
+            raw = int(d.uio_out.value)
+            assert int(d.uio_oe.value) == 0x76
+            assert raw >> 4 == expected
+            pins.append(raw & 6)
+        await bus.tick()
+        assert int(d.uio_oe.value) == 6
+        captures.append(pins)
+    bad = [i for i, (p, b) in enumerate(zip(captures[0], levels)) if p != (b & 6)]
+    assert bad and bad[0] == failure["tick"] + 1
+    assert captures[1] == [b & 6 for b in levels]
+    output = ROOT / "test/output"
+    output.mkdir(exist_ok=True)
+    (output / "repair.json").write_text(json.dumps(dict(
+        levels=list(levels), before=captures[0], after=captures[1], bad=bad,
+        word=failure["word"], source=source, rounds=result["rounds"], cost=result["cost"]
+    ), sort_keys=True))

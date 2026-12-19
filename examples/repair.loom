@@ -1,0 +1,14 @@
+drive 7 0 @15
+drive 7 1 @47
+drive 7 0 @7
+drive 7 2 @8
+drive 7 3 @2
+drive 7 1 @45
+drive 7 0 @7
+drive 7 2 @6
+drive 7 3 @1
+drive 7 2 @3
+drive 7 0 @4
+drive 7 2 @10
+drive 7 0 @175
+halt

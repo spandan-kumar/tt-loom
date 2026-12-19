@@ -1,5 +1,9 @@
 # Loom Echo · teach a chip by probing another
 
+**[Watch Echo correct a missing state transition](docs/relearn.md)** · [Pin replay](demo/repair.html) · [Generated test program](examples/repair.loom)
+
+Two writes exposed a protocol change. The host learned the new behavior and compiled the failure into a 14-instruction regression test. Engine B asks the questions and displays the reference. Echo answers from its new image. Run `python3 tools/selftest.py` or open `demo/repair.html` after cloning to compare both simulations.
+
 **[Try the learned peripheral demo](docs/echo.md)** · [Frozen baseline zero](https://github.com/spandan-kumar/tt-loom/tree/baseline-zero)
 
 **[Try preflight](docs/echo.md#test-a-device-before-loading-it)** with `python3 tools/teach.py`. See two devices agree in training, then watch one fail a two-pulse test.
@@ -8,7 +12,7 @@ This experimental branch adds a pulse-response scheduler. Probe a resettable dev
 
 ## Original Loom architecture
 
-[![RTL and formal](https://github.com/spandan-kumar/tt-loom/actions/workflows/test.yaml/badge.svg?branch=competition%2Fecho)](https://github.com/spandan-kumar/tt-loom/actions/workflows/test.yaml)
+[![RTL and formal](https://github.com/spandan-kumar/tt-loom/actions/workflows/test.yaml/badge.svg?branch=competition%2Fecho-relearn)](https://github.com/spandan-kumar/tt-loom/actions/workflows/test.yaml)
 [![Tiny Tapeout](https://github.com/spandan-kumar/tt-loom/actions/workflows/gds.yaml/badge.svg?branch=competition%2Fecho)](https://github.com/spandan-kumar/tt-loom/actions/workflows/gds.yaml)
 
 **[Design story](docs/design.md)** · [Instruction set and host bus](docs/isa.md) · [Example programs](examples) · [Verification](docs/verification.md) · [Datasheet](docs/info.md)
@@ -20,6 +24,8 @@ This is an entry for the [Jane Street protocol emulator challenge](https://tinyt
 ![Ethernet start delimiter from the pin simulation](demo/preview.png)
 
 Open [demo/index.html](demo/index.html) locally after cloning. Pick any of 72 Ethernet bytes or eight USB bytes. The plots use recorded RTL samples. Select USB byte 2 to see where the serializer inserted an extra bit.
+
+The [Tiny Tapeout GDS, precheck and gate-level run](https://github.com/spandan-kumar/tt-loom/actions/runs/49101661726) used the same physical inputs on `competition/echo`. The relearning work changes host software, tests and documentation. The new replay was verified locally in RTL and functional mapped cells.
 
 ## Reproduce the results
 
