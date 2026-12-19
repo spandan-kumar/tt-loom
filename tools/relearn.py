@@ -7,7 +7,7 @@ The host never writes to the chip. Only relearn() returns a loadable image.
 """
 
 from hashlib import sha256
-from itertools import product
+from itertools import combinations, product
 import json
 
 import echo
@@ -43,6 +43,44 @@ def spaced(widths):
     return tuple((64, w) for w in widths)
 
 
+def perturb(word, fields):
+    for signs in product((-1, 1), repeat=len(fields)):
+        copy = list(word)
+        for field, sign in zip(fields, signs):
+            gap, width = copy[field // 2]
+            if field % 2:
+                width += sign
+            else:
+                gap += sign
+            if not (2 <= gap <= 127 and 1 <= width <= 63):
+                break
+            copy[field // 2] = (gap, width)
+        else:
+            yield tuple(copy)
+
+
+def interactions(seeds):
+    """Perturb two fields or combine a history change with one field edit.
+
+    Every distinct word gets a fresh reset. A match in a longer stream
+    would leave exceptions tied to the first request untested.
+    """
+    shapes = {}
+    for word in seeds:
+        for pair in combinations(range(2 * len(word)), 2):
+            yield from perturb(word, pair)
+        for i, j in combinations(range(len(word) + 1), 2):
+            shapes[word[:i] + word[j:]] = None
+            shapes[word[:j] + word[i:]] = None
+        for other in seeds:
+            for i in range(len(word) + 1):
+                for j in range(len(other) + 1):
+                    shapes[word[:i] + other[j:]] = None
+    for word in shapes:
+        for i in range(2 * len(word)):
+            yield from perturb(word, [i])
+
+
 def tests(seeds):
     yield ()
     yield from seeds
@@ -63,6 +101,7 @@ def tests(seeds):
         for i, (g, w) in enumerate(word):
             for pair in [(g, x) for x in WIDTHS] + [(x, w) for x in range(2, 128)]:
                 yield word[:i] + (pair,) + word[i + 1 :]
+    yield from interactions(seeds)
     # A one-state fit can conceal a transition followed by a rare read.
     for x, y in product(WIDTHS, repeat=2):
         yield spaced((x, y))
@@ -216,6 +255,8 @@ class Experiment:
                 # during fitting and reduction, against this exact table.
                 if any(predict(rows, w) != p for w, p in self.pins.items()):
                     raise ValueError("forgot a previous observation")
+                for seed in seeds:
+                    self.observe(seed, repeat=True)
                 for trial in self.log[:-1]:
                     self.observe(trial["failure"]["word"], repeat=True)
                 return rows
