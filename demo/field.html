@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Echo · From a sensor to silicon</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0c151a;color:#ebf3f3;font:16px/1.55 system-ui,sans-serif}
+main{max-width:1070px;margin:auto;padding:36px 24px}header,.bar,.legend,nav{display:flex;align-items:center;gap:16px;flex-wrap:wrap;justify-content:space-between}
+.small,button,output,.byte,b{font:600 14px ui-monospace,monospace}header{letter-spacing:2px;color:#78dbcb}h1{font-size:clamp(33px,5vw,59px);font-weight:600;letter-spacing:-.05em;margin:25px 0 5px;line-height:1.1}
+p{color:#adc1ca;max-width:76ch}button{border:1px solid #405861;border-radius:6px;color:#e5eff0;background:transparent;padding:10px 14px;cursor:pointer}
+button[aria-pressed=true]{background:#79deca;color:#071713;border-color:#79deca}nav{gap:6px}
+article{background:#111f26;border:1px solid #2e4149;border-radius:12px;margin:24px 0;padding:22px}
+.legend{justify-content:flex-start;color:#a9bac1;gap:20px}.legend span:first-child,.green,a{color:#79deca}.legend span:nth-child(2),.orange{color:#ffbb75}
+svg{width:100%;display:block;margin:14px 0}#bytes{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}.byte{padding:10px 0;font-size:20px}
+small{font-size:12px;display:block;font-weight:400;margin-top:4px}.experiment{border-top:1px solid #35464e;margin-top:24px;padding-top:20px}input{accent-color:#79deca;width:100%;margin:17px 0}
+#verdict{font:600 16px ui-monospace,monospace}.details{font-size:14px}.bar strong{font-size:18px}
+@media(max-width:650px){main{padding:22px 12px}article{padding:13px}.byte{font-size:17px}small{font-size:10px}.legend{gap:9px}nav button{font-size:13px}svg{min-width:620px}.scroll{overflow:auto}}
+</style>
+<main>
+<header><span class="small">LOOM / ECHO &nbsp; 03</span><nav><button id="am">AM2302</button><button id="dh">DHT11</button></nav></header>
+<h1>Teach a chip from a wire.</h1>
+<p>A real humidity sensor sends 40 pulses. The host learns their timing, engine B emulates the sensor and Echo reads it back. Pick a byte to compare the original logic analyzer capture with the simulated pins.</p>
+<article>
+<div class="bar"><strong id="result"></strong><span class="green small">1 tick = 1 µs at 1 MHz</span></div>
+<div class="scroll"><svg id="scope" viewBox="0 0 940 236" role="img" aria-label="Captured sensor and RTL response waveforms"></svg></div>
+<div class="legend"><span>━ Sensor capture</span><span>━ Engine B · RTL</span><span>Top digits are Echo's decoded bits</span></div>
+<p class="details">Each trace starts at this byte’s first falling edge. The bit values come from the simulated Echo output lanes. The last byte is the sensor checksum.</p>
+<div id="bytes"></div>
+<div class="experiment">
+<div class="bar"><label for="cut">Try a different decision threshold</label><output id="value"></output><button id="reset">Use learned value</button></div>
+<input id="cut" type="range" min="12" max="62" step="1">
+<div id="verdict" aria-live="polite"></div>
+<p class="details" id="explain"></p>
+</div>
+</article>
+<p class="details">The slider reclassifies recorded high times in your browser. It leaves the RTL replay above unchanged. The framing and checksum rules are supplied. The two pulse lengths, timing boundary and payload come from the samples.</p>
+<p class="details"><a href="https://github.com/sigrokproject/sigrok-dumps/tree/0ad13477abc959d37fc9a5acbd23901c371c9c76/am230x">Source recordings</a> · <a href="repair.html">See Echo correct a state transition</a></p>
+</main>
+<script id="capture" type="application/json">{"am2302": {"frame": [22, 79, 81, 54, 27, 54, 26, 54, 27, 53, 27, 54, 27, 53, 27, 54, 73, 54, 26, 67, 74, 54, 73, 54, 27, 54, 73, 54, 27, 53, 27, 54, 26, 54, 73, 67, 27, 54, 26, 54, 27, 54, 26, 54, 27, 53, 27, 54, 27, 53, 26, 67, 74, 54, 73, 54, 74, 54, 26, 54, 74, 53, 74, 54, 74, 53, 26, 64, 74, 54, 73, 54, 27, 54, 26, 54, 27, 54, 26, 54, 27, 53, 73, 47], "payload": "02d100eec1", "replay": [22, 79, 81, 54, 27, 54, 27, 54, 27, 54, 27, 54, 27, 54, 27, 54, 73, 54, 27, 54, 73, 54, 73, 54, 27, 54, 73, 54, 27, 54, 27, 54, 27, 54, 73, 54, 27, 54, 27, 54, 27, 54, 27, 54, 27, 54, 27, 54, 27, 54, 27, 54, 73, 54, 73, 54, 73, 54, 27, 54, 73, 54, 73, 54, 73, 54, 27, 54, 73, 54, 73, 54, 27, 54, 27, 54, 27, 54, 27, 54, 27, 54, 73, 47], "symbols": [2, 2, 2, 2, 2, 2, 4, 2, 4, 4, 2, 4, 2, 2, 2, 4, 2, 2, 2, 2, 2, 2, 2, 2, 4, 4, 4, 2, 4, 4, 4, 2, 4, 4, 2, 2, 2, 2, 2, 4], "timing": {"ack": 79, "cut": 50, "lead": 22, "low": 54, "one": 73, "ready": 81, "tail": 47, "zero": 27}}, "dht11": {"frame": [44, 51, 86, 55, 23, 55, 23, 54, 71, 54, 24, 54, 24, 54, 71, 54, 24, 54, 24, 54, 24, 54, 24, 54, 24, 54, 24, 54, 23, 55, 23, 55, 23, 55, 25, 54, 24, 54, 24, 54, 24, 54, 70, 55, 70, 55, 23, 55, 70, 54, 71, 54, 24, 54, 24, 54, 24, 54, 24, 54, 24, 54, 24, 54, 24, 54, 25, 54, 24, 54, 24, 54, 71, 54, 71, 54, 71, 54, 71, 54, 70, 55, 68, 57], "payload": "24001b003f", "replay": [44, 51, 86, 54, 24, 54, 24, 54, 71, 54, 24, 54, 24, 54, 71, 54, 24, 54, 24, 54, 24, 54, 24, 54, 24, 54, 24, 54, 24, 54, 24, 54, 24, 54, 24, 54, 24, 54, 24, 54, 24, 54, 71, 54, 71, 54, 24, 54, 71, 54, 71, 54, 24, 54, 24, 54, 24, 54, 24, 54, 24, 54, 24, 54, 24, 54, 24, 54, 24, 54, 24, 54, 71, 54, 71, 54, 71, 54, 71, 54, 71, 54, 71, 57], "symbols": [2, 2, 4, 2, 2, 4, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 4, 4, 2, 4, 4, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 4, 4, 4, 4, 4, 4], "timing": {"ack": 51, "cut": 46, "lead": 44, "low": 54, "one": 71, "ready": 86, "tail": 57, "zero": 24}}}</script>
+<script>
+const $=id=>document.getElementById(id), bank=JSON.parse($('capture').textContent)
+let item,offset=0
+const hex=n=>n.toString(16).toUpperCase().padStart(2,'0')
+function sweep(){
+ const k=+$('cut').value, w=item.frame.filter((_,i)=>i>=4&&i<=82&&i%2===0)
+ const bits=w.map(v=>Number(v>k)), errors=bits.filter((b,i)=>b!==(item.symbols[i]===4?1:0)).length
+ const bytes=Array.from({length:5},(_,j)=>parseInt(bits.slice(j*8,j*8+8).join(''),2))
+ const valid=(bytes.slice(0,4).reduce((a,b)=>a+b)&255)===bytes[4]
+ $('value').textContent=k+' µs'
+ $('verdict').className=errors?'orange':'green'
+ $('verdict').textContent=bytes.map(hex).join(' ')+'  ·  '+errors+' / 40 bit errors  ·  checksum '+(valid?'passes':'fails')
+ const t=item.timing
+ $('explain').textContent='Learned high times are '+t.zero+' and '+t.one+' µs. A pulse longer than '+k+' µs becomes a one.'+(valid&&errors?' Different bytes can still pass the checksum.':'')
+}
+function draw(){
+ const s=3+16*offset,a=item.frame.slice(s,s+16),b=item.replay.slice(s,s+16)
+ const total=Math.max(...[a,b].map(v=>v.reduce((a,b)=>a+b))),scale=900/total
+ let html=''
+ for(let t=0;t<=total;t+=100){
+ const x=15+t*scale
+ html+='<path d="M'+x+' 40 v165" stroke="#32474e"/><text x="'+x+'" y="225" fill="#9bb2ba" font-size="14">'+t+'</text>'
+ }
+ function plot(v,y,c){
+ let x=15,d='M15 '+y
+ v.forEach((n,i)=>{d+=' h'+n*scale+' v'+(i%2?42:-42)
+ if(i%2&&v===b)html+='<text text-anchor="middle" fill="#eaf8ff" font-size="19" x="'+(x+n*scale/2)+'" y="25">'+(item.symbols[offset*8+(i>>1)]===4?1:0)+'</text>'
+ x+=n*scale})
+ html+='<path d="'+d+'" fill="none" stroke="'+c+'" stroke-width="2.7"/>'
+ }
+ plot(a,97,'#79deca');plot(b,184,'#ffbb75');$('scope').innerHTML=html
+ $('bytes').replaceChildren()
+ item.payload.match(/../g).forEach((v,i)=>{
+ const button=document.createElement('button')
+ button.className='byte';button.setAttribute('aria-pressed',i===offset)
+ button.innerHTML=v.toUpperCase()+'<small>'+(i===4?'Check':'Byte '+(i+1))+'</small>'
+ button.onclick=()=>{offset=i;draw();$('bytes').children[i].focus({preventScroll:true})};$('bytes').append(button)
+ })
+ $('result').textContent='Byte '+(offset+1)+' of 5  /  '+item.payload.slice(2*offset,2*offset+2).toUpperCase()+' hex'
+}
+function choose(name){
+ item=bank[name];offset=0
+ $('am').setAttribute('aria-pressed',name==='am2302');$('dh').setAttribute('aria-pressed',name==='dht11')
+ $('cut').value=item.timing.cut;draw();sweep()
+}
+$('am').onclick=()=>choose('am2302');$('dh').onclick=()=>choose('dht11')
+$('reset').onclick=()=>{$('cut').value=item.timing.cut;sweep()};$('cut').oninput=sweep
+choose('am2302')
+</script>
+</html>

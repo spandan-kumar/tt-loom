@@ -39,7 +39,7 @@ jobs:
       - name: Verify the published pin captures
         run: |
           python tools/capture.py
-          git diff --exit-code -- demo/traces.js demo/repair.html
+          git diff --exit-code -- demo/traces.js demo/repair.html demo/field.html
 
       - name: Test Summary
         uses: test-summary/action@v2.6

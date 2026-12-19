@@ -17,3 +17,11 @@ last = raw.index('</script>', first)
 record = json.loads((root / "test/output/repair.json").read_text())
 data = json.dumps(record, sort_keys=True).replace("<", "\\u003c")
 page.write_text(raw[:first] + data + raw[last:])
+
+page = root / "demo/field.html"
+raw = page.read_text()
+first = raw.index(marker) + len(marker)
+last = raw.index('</script>', first)
+record = json.loads((root / "test/output/field.json").read_text())
+data = json.dumps(record, sort_keys=True).replace("<", "\\u003c")
+page.write_text(raw[:first] + data + raw[last:])

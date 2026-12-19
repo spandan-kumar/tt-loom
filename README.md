@@ -1,5 +1,11 @@
 # Loom Echo · teach a chip by probing another
 
+**[Turn a real sensor capture into a working emulator](docs/field.md)** · [Offline scope](demo/field.html)
+
+One recording teaches Loom to play a humidity sensor on engine B and read the result with Echo. All five bytes fit on the chip before playback. Run `python3 tools/sensor.py` or open `demo/field.html` after cloning. The lab tested the same learned threshold on 94 further recorded frames.
+
+[![Sensor capture and simulated engine B pins](demo/field.png)](docs/field.md)
+
 **[Watch Echo correct a missing state transition](docs/relearn.md)** · [Pin replay](demo/repair.html) · [Generated test program](examples/repair.loom)
 
 Two writes exposed a protocol change. The host learned the new behavior and compiled the failure into a 14-instruction regression test. Engine B asks the questions and displays the reference. Echo answers from its new image. Run `python3 tools/selftest.py` or open `demo/repair.html` after cloning to compare both simulations.
@@ -14,7 +20,7 @@ This experimental branch adds a pulse-response scheduler. Probe a resettable dev
 
 ## Original Loom architecture
 
-[![RTL and formal](https://github.com/spandan-kumar/tt-loom/actions/workflows/test.yaml/badge.svg?branch=competition%2Fecho-relearn)](https://github.com/spandan-kumar/tt-loom/actions/workflows/test.yaml)
+[![RTL and formal](https://github.com/spandan-kumar/tt-loom/actions/workflows/test.yaml/badge.svg?branch=competition%2Fecho-field)](https://github.com/spandan-kumar/tt-loom/actions/workflows/test.yaml)
 [![Tiny Tapeout](https://github.com/spandan-kumar/tt-loom/actions/workflows/gds.yaml/badge.svg?branch=competition%2Fecho)](https://github.com/spandan-kumar/tt-loom/actions/workflows/gds.yaml)
 
 **[Design story](docs/design.md)** · [Instruction set and host bus](docs/isa.md) · [Example programs](examples) · [Verification](docs/verification.md) · [Datasheet](docs/info.md)

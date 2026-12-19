@@ -135,3 +135,67 @@ async def counterexample_loopback(d):
         levels=list(levels), before=captures[0], after=captures[1], bad=bad,
         word=failure["word"], source=source, rounds=result["rounds"], cost=result["cost"]
     ), sort_keys=True))
+
+
+@cocotb.test()
+async def field_sensor(d):
+    """Emulate a recorded sensor on B and classify its physical pin with Echo."""
+    from sensor import classifier, decode, fit, packets, responder
+
+    bus = Bus(d)
+    await bus.reset()
+    records = {}
+    for name, known in (("am2302", "02d100eec1"), ("dht11", "24001b003f")):
+        frame = next(packets(ROOT / "examples/field" / (name + "_1mhz.sr")))
+        timing = fit([frame])
+        payload = decode(frame, timing["cut"])
+        assert payload.hex() == known
+        await bus.load(assemble(responder(timing)), 1)
+        for v in payload:
+            await bus.write(v, 1)
+        for v in classifier(timing):
+            status = await bus.cmd(v)
+        assert status == 86
+        d.uio_in.value = 0x11
+        await bus.tick(12)
+        await bus.cmd(18, 1)
+        await bus.tick(10)
+        d.uio_in.value = 0
+        await bus.tick(frame[0])
+        # External pull-up and connection between B0 and Echo's input.
+        # Host issues no command during the response.
+        from itertools import groupby
+        levels, lanes = [], []
+        for _ in range(5000):
+            oe, out = int(d.uio_oe.value), int(d.uio_out.value)
+            assert oe in (6, 22) and out & ~6 == 0
+            high = int(oe == 6)
+            levels.append(high)
+            d.uio_in.value = 17 * high
+            await bus.tick()
+            lanes.append(int(d.uio_out.value) & 6)
+        runs = [(k, len(list(g))) for k, g in groupby(levels)]
+        assert len(runs) == 85 and runs[0][0] == 1, runs[:5]
+        assert [n for _, n in runs[:3]] == [timing[k] for k in ("lead", "ack", "ready")], runs[:3]
+        assert runs[-2][1] == timing["tail"]
+        bits = "".join(format(b, "08b") for b in payload)
+        for i, b in enumerate(bits):
+            assert runs[3 + 2*i][1] == timing["low"]
+            assert runs[4 + 2*i][1] == timing["one" if b == "1" else "zero"]
+        expected = [0] * len(lanes)
+        for i in range(1, len(levels)):
+            if levels[i-1] and not levels[i]:
+                width = i - 1
+                while width and levels[width-1]:
+                    width -= 1
+                expected[i+4:i+7] = [4 if i-width > timing["cut"] else 2] * 3
+        assert lanes == expected
+        symbols = [v for v, g in groupby(lanes) if v]
+        assert symbols[2:] == [4 if b == "1" else 2 for b in bits]
+        assert await bus.cmd(48, 1) == 0
+        await bus.cmd(0x7a)
+        records[name] = dict(frame=frame[1:85], timing=timing, payload=payload.hex(),
+                             replay=[n for _, n in runs[:-1]], symbols=symbols[2:])
+    output = ROOT / "test/output"
+    output.mkdir(exist_ok=True)
+    (output / "field.json").write_text(json.dumps(records, sort_keys=True))

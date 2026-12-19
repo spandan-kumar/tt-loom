@@ -207,3 +207,65 @@ class Relearning(unittest.TestCase):
                 self.assertEqual(passes and all(reply(a, p) == reply(b, p) for p in extra),
                                  same, (a, b))
         self.assertEqual(misses, 432)
+
+
+class Field(unittest.TestCase):
+    def test_unknown_history(self):
+        import field
+        from guard import expand
+        from relearn import predict
+
+        def probe(take, word):
+            state = take % 2
+            out = bytearray(len(field.stimulus(word)))
+            pos = 64
+            for i, w in enumerate(word):
+                pos += w
+                if (take + i) % 13:
+                    start = pos + 8 + take % 3
+                    out[start:start + 8] = bytes([2 << state]) * 8
+                state = 0 if w == 30 else state ^ int(w == 18)
+                pos += 64
+            return bytes(out)
+
+        result = field.learn(probe)
+        self.assertEqual(result["prefix"], [30])
+        self.assertEqual(result["status"], "qualified")
+        self.assertLessEqual(result["calls"], 3000)
+        self.assertEqual(len(result["commands"]), 24)
+        rows = expand(result["profile"])
+        # One take with no dropouts, starting after the state-clearing prefix.
+        word = (6, 18, 42, 18, 6)
+        predicted = predict(rows, [(64, w) for w in word])
+        self.assertEqual(predicted[64:len(field.stimulus(word))],
+                         probe(4, (30,) + word)[158:])
+
+    def test_field_refusal(self):
+        import field
+        for record in (lambda t, w: b"", lambda t, w: bytes([8]) * len(field.stimulus(w)),
+                       lambda t, w: bytes(len(field.stimulus(w)))):
+            result = field.learn(record)
+            self.assertNotIn("commands", result)
+            self.assertEqual(result["status"], "refused")
+        limited = field.learn(lambda t, w: bytes(len(field.stimulus(w))), budget=1)
+        self.assertEqual(limited["status"], "inconclusive")
+        self.assertNotIn("commands", limited)
+        self.assertRaises(field.Dispute, field.consensus, [(1, 6, 15)] * 99 + [(2, 6, 15)])
+        self.assertRaises(field.Dispute, field.consensus, [None] * 5 + [(1, 6, 15)] * 5)
+        self.assertRaises(ValueError, field.stimulus, (7,))
+
+    def test_sensor(self):
+        import sensor
+        files = ROOT / "examples/field"
+        f = next(sensor.packets(files / "am2302_1mhz.sr"))
+        clock = sensor.fit([f])
+        self.assertEqual(clock["cut"], 50)
+        self.assertEqual(sensor.decode(f, 50).hex(), "02d100eec1")
+        self.assertEqual(len(assemble(sensor.responder(clock))), 22)
+        for other in sensor.packets(files / "dht11_1mhz.sr"):
+            self.assertEqual(sensor.decode(other, 50).hex(), "24001b003f")
+        altered = f.copy()
+        altered[5] = 75
+        self.assertRaises(ValueError, sensor.decode, altered, 50)
+        self.assertRaises(ValueError, sensor.fit, [f[:-2]])
+        self.assertRaises(ValueError, sensor.fit, [[40] * 86])
