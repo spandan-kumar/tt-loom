@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: MIT
 """Learn a restricted Echo profile from repeated, unsynchronized recordings."""
 
-from collections import Counter
 from hashlib import sha256
 from itertools import product
 from statistics import median_low
@@ -38,13 +37,13 @@ def edges(samples):
             groups[-1].append(i)
         runs = [g for g in groups if len(g) >= 3]
         if len(runs) > 1:
-            return None
+            raise Dispute("multiple replies")
         if runs:
             found.append((bit >> 1, runs[0][0], runs[0][-1] + 1))
     if not found:
         return None
     if len(found) == 2 and any(abs(found[0][i] - found[1][i]) > 2 for i in (1, 2)):
-        return None
+        raise Dispute("incoherent lanes")
     return (sum(p[0] for p in found), min(p[1] for p in found), max(p[2] for p in found))
 
 
@@ -56,12 +55,16 @@ def consensus(values):
     good = [p for p in values if p]
     if not good:
         raise Dispute("no reply")
-    mask = Counter(p[0] for p in good).most_common(1)[0][0]
-    votes = [p for p in good if p[0] == mask]
+    # A second coherent lane is evidence against determinism even if rare.
+    # An erased pulse carries no vote. Require at least 60% positive support.
+    mask = good[0][0]
+    if any(p[0] != mask for p in good):
+        raise Dispute("conflicting lane")
+    votes = good
     lo, hi = (median_low([p[i] for p in votes]) for i in (1, 2))
     answer = (mask, lo, hi)
     support = sum(bool(close(p, answer, 3)) for p in values)
-    if support * 4 < 3 * len(values):
+    if support * 5 < 3 * len(values) or support != len(good):
         raise Dispute("inconsistent replies")
     if not (4 <= lo <= 31 and 1 <= hi - lo <= 31):
         raise Dispute("unrepresentable edges")
@@ -94,6 +97,13 @@ class Session:
             if not isinstance(pins, bytes) or len(pins) != size or not set(pins) <= {0, 2, 4, 6}:
                 raise ValueError("invalid recording")
             self.digest.update(bytes([len(word)]) + bytes(word) + pins)
+            # Isolated glitches do not constitute a reply. A sustained pulse
+            # before a falling edge lies outside the deployed interval model.
+            left = 0
+            for start in heads:
+                if edges(pins[left:start]):
+                    raise Dispute("activity outside reply slot")
+                left = start + 64
             for samples, start in zip(values, heads[skip:]):
                 samples.append(edges(pins[start:start + 64]))
         result = []
