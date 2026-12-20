@@ -9,7 +9,7 @@ module loom_echo (
     output wire [6:0] status
 );
     reg pin_meta, pin_sync;
-    reg running, learning, framed, builtin_mode;
+    reg running, learning, framed, tracking, builtin_mode;
     reg [4:0] count;
     reg [129:0] image;
 
@@ -25,6 +25,7 @@ module loom_echo (
             count <= 0;
             running <= preset;
             learning <= preset;
+            tracking <= preset && !chunk[5];
             framed <= preset && chunk[0];
             builtin_mode <= preset;
         end else if (!running) begin
@@ -35,6 +36,7 @@ module loom_echo (
             if ((arm || teach) && count == 22) begin
                 running <= 1;
                 learning <= teach;
+                tracking <= teach && !chunk[5];
                 framed <= teach && chunk[0];
             end
         end
@@ -53,7 +55,7 @@ module loom_echo (
         assign rows[i] = image[i*14 +: 14];
     end endgenerate
 
-    reg [5:0] width;
+    reg [7:0] width;
     reg [1:0] symbol;
     reg event_valid, state;
     // The fixed responder emits one three-clock strobe at F+4.
@@ -72,12 +74,27 @@ module loom_echo (
     wire wake = !pin_sync && low_run == 191;
     wire fall = !pin_sync && width != 0;
     wire data_slot = !framed || (remaining != 0 && remaining <= 40);
-    wire accepted = fall && data_slot;
+
     wire clear_path = !active || clear || !running;
+
+    // Sample the reference exactly once. Bad cells still consume one slot,
+    // but never change the fitted split or advance the response table.
+    wire start = pin_sync && width == 0;
+    reg invalid_ref;
+    wire [5:0] relative;
+    normalize normalizer(
+        .clk(clk), .clear(clear_path || !tracking), .start(start),
+        .low(low_run[6:0]), .high(pin_sync), .value(relative)
+    );
+    wire [5:0] measured = tracking ? relative : width[5:0];
+    wire accepted = fall && data_slot &&
+                    (!tracking || (!invalid_ref && width >= 6 && width <= 180));
     always @(posedge clk) begin
+        if (clear_path || !tracking) invalid_ref <= 0;
+        else if (start) invalid_ref <= low_run < 16 || low_run > 120;
         if (clear_path) width <= 0;
         else if (!pin_sync) width <= 0;
-        else if (width != 63) width <= width + 1'b1;
+        else if (width != (tracking ? 8'd181 : 8'd63)) width <= width + 1'b1;
         if (clear_path || !framed) begin
             low_run <= 0;
             remaining <= 0;
@@ -95,7 +112,7 @@ module loom_echo (
     // An interrupted first frame never spills training data into the next.
     calibration fitter(
         .clk(clk), .clear(clear_path || !learning || (wake && framed && !ready && !fault)),
-        .valid(accepted), .width(width), .ready(ready), .fault(fault), .cut(learned_cut)
+        .valid(accepted), .width(measured), .ready(ready), .fault(fault), .cut(learned_cut)
     );
     always @(posedge clk) begin
         if (clear_path || !learning) locked <= 0;
@@ -128,10 +145,10 @@ module loom_echo (
         end else begin
             // F+2. pin_sync now contains the first low sample.
             event_valid <= accepted;
-            symbol <= learning ? {1'b0, width > learned_cut} :
-                      (width <= cut0) ? 0 :
-                      (width <= cut1) ? 1 :
-                      (width <= cut2) ? 2 : 3;
+            symbol <= learning ? {1'b0, measured > learned_cut} :
+                      (measured <= cut0) ? 0 :
+                      (measured <= cut1) ? 1 :
+                      (measured <= cut2) ? 2 : 3;
             // F+3. Read one transition and update the FSM.
             mask <= event_valid ? row[12:11] : 2'b00;
             if (event_valid) begin

@@ -13,8 +13,9 @@ module tt_um_spandan_loom (
     reg echo_mode, loopback;
     wire access = req != ack;
     // 7c/7d enter with built-in strobes. 7e/7f calibrate a loaded table.
-    wire preset = rst_n && ena && access && payload[6:1] == 6'h3e;
-    wire teach = access && payload[6:1] == 6'h3f;
+    // 5d/5f use the preceding low to track a changing timebase.
+    wire preset = rst_n && ena && access && (payload[6:1] == 6'h3e || payload == 7'h5d);
+    wire teach = access && (payload[6:1] == 6'h3f || payload == 7'h5f);
     wire enter = preset || (access && (payload == 7'h78 || payload == 7'h7b));
     wire leave = access && payload == 7'h7a;
     wire arm = access && payload == 7'h79;

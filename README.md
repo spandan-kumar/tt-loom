@@ -1,5 +1,9 @@
 # Loom Echo · teach a chip by probing another
 
+**[Two identical pulses, opposite answers](docs/tracking.md)**
+
+Send one command and a training frame. Then change speed on every bit. A 32-clock high following a 64-clock low fires A1. The same high following a 24-clock low fires A2. Echo learns the split and measures each new symbol against its own low interval. [Run the pin test](test/echo_test.py) with `tools/test.sh COCOTB_TEST_FILTER=tracking`.
+
 **[One frame teaches the chip](docs/calibration.md)**
 
 Send one command, then leave the host idle. Echo learns a pulse-width boundary from 40 unlabeled requests. The next frame drives two output lanes or a programmable response table. The [pin test](test/echo_test.py) trains on a recorded AM2302 reply and reads a DHT11 payload.
@@ -26,8 +30,8 @@ This experimental branch adds a pulse-response scheduler. Probe a resettable dev
 
 ## Original Loom architecture
 
-[![RTL and formal](https://github.com/spandan-kumar/tt-loom/actions/workflows/test.yaml/badge.svg?branch=competition%2Fecho-calibrate)](https://github.com/spandan-kumar/tt-loom/actions/workflows/test.yaml)
-[![Tiny Tapeout](https://github.com/spandan-kumar/tt-loom/actions/workflows/gds.yaml/badge.svg?branch=competition%2Fecho-calibrate)](https://github.com/spandan-kumar/tt-loom/actions/workflows/gds.yaml)
+[![RTL and formal](https://github.com/spandan-kumar/tt-loom/actions/workflows/test.yaml/badge.svg?branch=competition%2Fecho-track)](https://github.com/spandan-kumar/tt-loom/actions/workflows/test.yaml)
+[![Tiny Tapeout](https://github.com/spandan-kumar/tt-loom/actions/workflows/gds.yaml/badge.svg?branch=competition%2Fecho-track)](https://github.com/spandan-kumar/tt-loom/actions/workflows/gds.yaml)
 
 **[Design story](docs/design.md)** · [Instruction set and host bus](docs/isa.md) · [Example programs](examples) · [Verification](docs/verification.md) · [Datasheet](docs/info.md)
 
@@ -39,7 +43,7 @@ This is an entry for the [Jane Street protocol emulator challenge](https://tinyt
 
 Open [demo/index.html](demo/index.html) locally after cloning. Pick any of 72 Ethernet bytes or eight USB bytes. The plots use recorded RTL samples. Select USB byte 2 to see where the serializer inserted an extra bit.
 
-The calibration branch changes RTL. Its physical results are tracked by the GDS badge above. The [earlier physical build](https://github.com/spandan-kumar/tt-loom/actions/runs/49101661726) covers the previous Echo design.
+The tracking branch changes RTL. Its physical results are tracked by the GDS badge above. The [earlier physical build](https://github.com/spandan-kumar/tt-loom/actions/runs/50533000913) covers the calibration design.
 
 
 ## Reproduce the results

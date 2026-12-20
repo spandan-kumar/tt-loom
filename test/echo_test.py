@@ -308,3 +308,75 @@ async def calibration(d):
     assert len(symbols) == 40 and sum(x != 0 for x in levels) == 120
     await bus.cmd(0x7a)
     assert int(d.uio_oe.value) == 0
+
+
+@cocotb.test()
+async def tracking(d):
+    """The same pulse can mean opposite things by reference or by training."""
+    bus = Bus(d)
+    await bus.reset()
+    profile = dict(cuts=[1, 2, 3], rules=[
+        [1, 1, 6, 4], [0, 3, 8, 3], [0, 3, 6, 4], [0, 3, 6, 4],
+        [0, 2, 7, 5], [0, 2, 4, 3], [0, 3, 6, 4], [0, 3, 6, 4]])
+
+    for custom, short, long, cut in [(False, 15, 45, 18), (True, 40, 70, 27)]:
+        d.uio_in.value = 0
+        if custom:
+            await bus.cmd(0x78)
+            assert await bus.cmd(0x5f) == 64
+            for c in commands(profile)[1:-1]:
+                await bus.cmd(c)
+            await bus.cmd(0x5f)
+        else:
+            await bus.cmd(0x5d)
+        levels, replies = [], []
+        state = 0
+
+        def frame(cells):
+            nonlocal state
+            levels.extend([0]*240 + [1]*20 + [0]*50 + [1]*55)
+            for low, high, bit in cells:
+                levels.extend([0]*low + [1]*high)
+                if bit is not None:
+                    if custom:
+                        state, mask, delay, span = profile["rules"][4*state+bit]
+                    else:
+                        mask, delay, span = 1 << bit, 4, 3
+                    replies.append((len(levels)+delay, mask*2, span))
+            end = len(levels)
+            levels.extend([0]*54 + [1]*32)
+            return end
+
+        training = [(50, short, None), (50, long, None)]*20
+        # A bad reference must leave the first frame incomplete. A fresh
+        # wake discards the other 39 pulses, without a host command.
+        frame([(15, short, None)] + training[1:])
+        activate = frame(training) + 3
+        probes = [(50, 43, int(not custom)), (64, 32, 0), (24, 32, 1),
+                  (15, 15, None), (121, 40, None), (40, 5, None),
+                  (90, 181, None), (120, 180, 1), (16, 6, 0), (16, 24, 1)]
+        frame(probes*4)
+        frame([(120, 36, 0), (20, 30, 1)]*20)
+        expected = [0]*len(levels)
+        for start, value, span in replies:
+            expected[start:start+span] = [value]*span
+        for i, level in enumerate(levels):
+            d.uio_in.value = level
+            await bus.tick()
+            assert int(d.uio_oe.value) == (6 if i >= activate else 0), i
+            assert int(d.uio_out.value) == expected[i], i
+        assert await bus.cmd(0) == 64+cut
+        await bus.cmd(0x7a)
+        assert int(d.uio_oe.value) == 0
+
+    # Original countdown compressed the last two populations into one.
+    d.uio_in.value = 0
+    await bus.cmd(0x5d)
+    levels = []
+    frame([(24, high, None) for high in [9, 24, 36]*13 + [9]])
+    for level in levels:
+        d.uio_in.value = level
+        await bus.tick()
+        assert int(d.uio_oe.value) == int(d.uio_out.value) == 0
+    assert await bus.cmd(0) == 1
+    await bus.cmd(0x7a)

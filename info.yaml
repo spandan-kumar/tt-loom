@@ -13,6 +13,7 @@ project:
     - "fifo.v"
     - "echo.v"
     - "calibration.v"
+    - "normalize.v"
 pinout:
   ui[0]: "Host data 0"
   ui[1]: "Host data 1"
