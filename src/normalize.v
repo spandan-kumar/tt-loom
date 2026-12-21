@@ -1,13 +1,16 @@
 // SPDX-License-Identifier: MIT
 `default_nettype none
-// Countdown to the next sixteenth of a reference pulse, retaining overshoot.
-module normalize(input wire clk, input wire clear, input wire start,
-                 input wire [6:0] low, input wire high, output wire [5:0] value);
+// Countdown to the next fraction of a reference pulse, retaining overshoot.
+module normalize(input wire clk, input wire skew_mode, input wire clear, input wire start,
+                 input wire [6:0] low, input wire high, output wire [5:0] value,
+                 output reg [4:0] ticks);
     reg [6:0] period, remaining;
-    reg [4:0] ticks;
-    wire cross_now = remaining <= 7'd16;
+    // In skew mode a short low could be a clipped reference.
+    wire [6:0] reference = skew_mode && low < 27 ? 7'd27 : low;
+    wire [6:0] step = skew_mode ? 7'd18 : 7'd16;
+    wire cross_now = remaining <= step;
     // Subtraction wraps modulo 128. The corrected result lies in 1..period.
-    wire [6:0] next_distance = remaining - 7'd16 + (cross_now ? period : 7'd0);
+    wire [6:0] next_distance = remaining - step + (cross_now ? period : 7'd0);
 
     always @(posedge clk) begin
         if (clear) begin
@@ -15,9 +18,9 @@ module normalize(input wire clk, input wire clear, input wire start,
             period <= 0;
             remaining <= 0;
         end else if (start) begin
-            period <= low;
-            remaining <= low == 16 ? 7'd16 : low - 7'd16;
-            ticks <= {4'd0, low == 16};
+            period <= reference;
+            remaining <= reference == step ? step : reference - step;
+            ticks <= {4'd0, reference == step};
         end else if (high) begin
             remaining <= next_distance;
             if (cross_now && !(&ticks)) ticks <= ticks + 1'b1;

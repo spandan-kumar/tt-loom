@@ -8,7 +8,7 @@ The repository includes the assembler, a Python host, example programs and a wav
 
 An optional Echo mode replaces engine A with a learned pulse responder. Its host compiler infers a bounded two-state machine from black-box observations. Two 58-bit rolling schedules merge overlapping replies. Engine B can drive internal test pulses while A1 and A2 emit replies. See docs/echo.md for the full image format.
 
-Echo can also learn a pulse width threshold directly from 40 high pulses. With A0 low, send host command 0x7c. Alternate high pulses of 12 and 40 clocks with two low clocks between them. After twenty pairs the chip accepts a cut of 26. Subsequent short and long pulses produce three-clock strobes on A1 and A2 respectively. Command 0x7a leaves Echo mode. See docs/calibration.md for framed input and programmable replies. For a framed signal with a low time reference before each high, use 0x5d for built-in strobes or 0x5f to arm a loaded table. See docs/tracking.md for the timing limits.
+Echo can also learn a pulse width threshold directly from 40 high pulses. With A0 low, send host command 0x7c. Alternate high pulses of 12 and 40 clocks with two low clocks between them. After twenty pairs the chip accepts a cut of 26. Subsequent short and long pulses produce three-clock strobes on A1 and A2 respectively. Command 0x7a leaves Echo mode. See docs/calibration.md for framed input and programmable replies. For a framed signal with a low time reference before each high, use 0x5d for built-in strobes or 0x5f to arm a loaded table. See docs/tracking.md for the timing limits. Commands 0x59 and 0x5b use the same frame and response options with independent timing errors on the low and high. See docs/skew.md for bounds and proof.
 
 ## How to test
 

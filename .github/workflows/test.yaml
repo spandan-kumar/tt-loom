@@ -27,6 +27,7 @@ jobs:
         run: |
           yosys formal/fifo.ys
           python formal/calibration.py
+          python formal/skew.py
           python -m unittest discover -s test -p test_tools.py
 
       - name: Run tests

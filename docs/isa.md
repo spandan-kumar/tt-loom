@@ -88,7 +88,7 @@ Hold ui_in zero during reset. Keep reset asserted for multiple rising edges with
 | 35 / 36 | Synchronized pins low/high nibble |
 | 37 | Bits 6..0 are incoming link empty, outgoing link full, outgoing link empty, result full, host input empty, stalled, current PC valid |
 
-The full seven-bit values 5d and 5f select [relative timing](tracking.md), 78–7b control [Echo](echo.md) and 7c–7f select [absolute calibration](calibration.md). These use lane B encodings that otherwise have no engine operation.
+The full seven-bit values 59 and 5b select [independent edge timing](skew.md), 5d and 5f select [relative timing](tracking.md), 78–7b control [Echo](echo.md) and 7c–7f select [absolute calibration](calibration.md). These use lane B encodings that otherwise have no engine operation.
 
 Command effects occur at acknowledgment. Mutations reply with **pre-operation** status. Other unassigned commands return status. A rejected operation sets bit 6 until clear. Push into full and pop from empty leave queue state unchanged on that side even if a peer transfers on the same edge.
 

@@ -380,3 +380,72 @@ async def tracking(d):
         assert int(d.uio_oe.value) == int(d.uio_out.value) == 0
     assert await bus.cmd(0) == 1
     await bus.cmd(0x7a)
+
+
+@cocotb.test()
+async def skew(d):
+    """Identical old counter transcripts can require opposite answers."""
+    bus = Bus(d)
+    await bus.reset()
+    profile = dict(cuts=[1, 2, 3], rules=[
+        [1, 1, 5, 3], [0, 3, 7, 2], [0, 3, 4, 1], [0, 3, 4, 1],
+        [0, 2, 6, 4], [0, 2, 4, 3], [0, 3, 4, 1], [0, 3, 4, 1]])
+
+    def frame(pairs):
+        samples = [0]*240 + [1]*20 + [0]*50 + [1]*55
+        ends = []
+        for low, high in pairs:
+            samples.extend([0]*low + [1]*high)
+            ends.append(len(samples))
+        return samples + [0]*54 + [1]*48, ends
+
+    async def check(samples, expected, activate):
+        for i, level in enumerate(samples):
+            d.uio_in.value = level
+            await bus.tick()
+            assert int(d.uio_oe.value) == (6 if i >= activate else 0), i
+            assert int(d.uio_out.value) == expected[i], i
+
+    # First two teachers both used to yield ticks 8 and 17, followed
+    # by tick 13. The third reproduces the original two-clock failure.
+    for a, b, probe, bit, cut, custom in [
+        ((22, 11), (21, 23), (27, 23), 1, 12, False),
+        ((27, 15), (26, 29), (22, 18), 0, 15, False),
+        ((25, 17), (25, 31), (24, 21), 0, 16, True),
+        ((27, 14), (27, 28), (27, 21), 0, 14, True),
+    ]:
+        d.uio_in.value = 0
+        if custom:
+            await bus.cmd(0x78)
+            assert await bus.cmd(0x5b) == 64
+            for c in commands(profile)[1:-1]:
+                await bus.cmd(c)
+            await bus.cmd(0x5b)
+        else:
+            await bus.cmd(0x59)
+        # Keep the line low through the next wake. A trailing idle
+        # high before a new falling edge would itself be pulse 40.
+        partial = frame([b]*39)[0][:-48]
+        training, end = frame([b]*36+[a]*4)
+        test, marks = frame([probe, a, b, probe]*10)
+        samples = partial + training + test
+        expected = [0]*len(samples)
+        state = 0
+        for pos, symbol in zip(marks, [bit, 0, 1, bit]*10):
+            if custom:
+                state, mask, delay, width = profile["rules"][4*state+symbol]
+            else:
+                mask, delay, width = 1 << symbol, 4, 3
+            i = len(partial)+len(training)+pos+delay
+            expected[i:i+width] = [mask*2]*width
+        await check(samples, expected, len(partial)+end[-1]+3)
+        assert await bus.cmd(0) == 64+cut
+        await bus.cmd(0x7a)
+
+    for bad in [[(27, 9)]*37+[(27, 30)]*3, [(27, 9), (27, 27), (27, 44), (27, 9)]*10]:
+        d.uio_in.value = 0
+        await bus.cmd(0x59)
+        samples = frame(bad)[0] + frame([(27, 9), (27, 30)]*20)[0]
+        await check(samples, [0]*len(samples), len(samples))
+        assert await bus.cmd(0) == 1
+        await bus.cmd(0x7a)

@@ -9,7 +9,7 @@ module loom_echo (
     output wire [6:0] status
 );
     reg pin_meta, pin_sync;
-    reg running, learning, framed, tracking, builtin_mode;
+    reg running, learning, framed, tracking, skew_mode, builtin_mode;
     reg [4:0] count;
     reg [129:0] image;
 
@@ -25,6 +25,7 @@ module loom_echo (
             count <= 0;
             running <= preset;
             learning <= preset;
+            skew_mode <= preset && !chunk[5] && !chunk[2];
             tracking <= preset && !chunk[5];
             framed <= preset && chunk[0];
             builtin_mode <= preset;
@@ -36,6 +37,7 @@ module loom_echo (
             if ((arm || teach) && count == 22) begin
                 running <= 1;
                 learning <= teach;
+                skew_mode <= teach && !chunk[5] && !chunk[2];
                 tracking <= teach && !chunk[5];
                 framed <= teach && chunk[0];
             end
@@ -82,11 +84,13 @@ module loom_echo (
     wire start = pin_sync && width == 0;
     reg invalid_ref;
     wire [5:0] relative;
+    wire [4:0] ticks;
     normalize normalizer(
+        .skew_mode(skew_mode), .ticks(ticks),
         .clk(clk), .clear(clear_path || !tracking), .start(start),
         .low(low_run[6:0]), .high(pin_sync), .value(relative)
     );
-    wire [5:0] measured = tracking ? relative : width[5:0];
+    wire [5:0] measured = skew_mode ? {1'b0,ticks} : tracking ? relative : width[5:0];
     wire accepted = fall && data_slot &&
                     (!tracking || (!invalid_ref && width >= 6 && width <= 180));
     always @(posedge clk) begin
@@ -106,13 +110,22 @@ module loom_echo (
         end
     end
 
-    wire ready, fault;
-    wire [5:0] learned_cut;
+    wire base_ready, base_fault, skew_ready, skew_fault;
+    wire [5:0] base_cut;
+    wire [4:0] skew_cut;
+    wire ready = skew_mode ? skew_ready : base_ready;
+    wire fault = skew_mode ? skew_fault : base_fault;
+    wire [5:0] learned_cut = skew_mode ? {1'b0,skew_cut} : base_cut;
     reg locked;
     // An interrupted first frame never spills training data into the next.
+    wire restart = clear_path || !learning || (wake && framed && !ready && !fault);
+    skew robust(
+        .clk(clk), .clear(restart || !skew_mode), .valid(accepted), .q(ticks),
+        .ready(skew_ready), .fault(skew_fault), .cut(skew_cut)
+    );
     calibration fitter(
-        .clk(clk), .clear(clear_path || !learning || (wake && framed && !ready && !fault)),
-        .valid(accepted), .width(measured), .ready(ready), .fault(fault), .cut(learned_cut)
+        .clk(clk), .clear(restart || skew_mode),
+        .valid(accepted), .width(measured), .ready(base_ready), .fault(base_fault), .cut(base_cut)
     );
     always @(posedge clk) begin
         if (clear_path || !learning) locked <= 0;

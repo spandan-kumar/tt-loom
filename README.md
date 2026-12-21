@@ -1,5 +1,9 @@
 # Loom Echo · teach a chip by probing another
 
+**[When both edges move](docs/skew.md)**
+
+Two sensors teach the same old counter values and then demand opposite replies. Echo can now tell them apart. One frame trains the chip to handle independent errors of three clocks on the low and one on the high under the [timing model](docs/skew.md#what-the-guarantee-covers). [Try the proof](formal/skew.py) with `python3 formal/skew.py` and the pin test with `tools/test.sh COCOTB_TEST_FILTER=skew`.
+
 **[Two identical pulses, opposite answers](docs/tracking.md)**
 
 Send one command and a training frame. Then change speed on every bit. A 32-clock high following a 64-clock low fires A1. The same high following a 24-clock low fires A2. Echo learns the split and measures each new symbol against its own low interval. [Run the pin test](test/echo_test.py) with `tools/test.sh COCOTB_TEST_FILTER=tracking`.
@@ -30,8 +34,8 @@ This experimental branch adds a pulse-response scheduler. Probe a resettable dev
 
 ## Original Loom architecture
 
-[![RTL and formal](https://github.com/spandan-kumar/tt-loom/actions/workflows/test.yaml/badge.svg?branch=competition%2Fecho-track)](https://github.com/spandan-kumar/tt-loom/actions/workflows/test.yaml)
-[![Tiny Tapeout](https://github.com/spandan-kumar/tt-loom/actions/workflows/gds.yaml/badge.svg?branch=competition%2Fecho-track)](https://github.com/spandan-kumar/tt-loom/actions/workflows/gds.yaml)
+[![RTL and formal](https://github.com/spandan-kumar/tt-loom/actions/workflows/test.yaml/badge.svg?branch=competition%2Fecho-skew)](https://github.com/spandan-kumar/tt-loom/actions/workflows/test.yaml)
+[![Tiny Tapeout](https://github.com/spandan-kumar/tt-loom/actions/workflows/gds.yaml/badge.svg?branch=competition%2Fecho-skew)](https://github.com/spandan-kumar/tt-loom/actions/workflows/gds.yaml)
 
 **[Design story](docs/design.md)** · [Instruction set and host bus](docs/isa.md) · [Example programs](examples) · [Verification](docs/verification.md) · [Datasheet](docs/info.md)
 
@@ -43,7 +47,7 @@ This is an entry for the [Jane Street protocol emulator challenge](https://tinyt
 
 Open [demo/index.html](demo/index.html) locally after cloning. Pick any of 72 Ethernet bytes or eight USB bytes. The plots use recorded RTL samples. Select USB byte 2 to see where the serializer inserted an extra bit.
 
-The tracking branch changes RTL. Its physical results are tracked by the GDS badge above. The [earlier physical build](https://github.com/spandan-kumar/tt-loom/actions/runs/50533000913) covers the calibration design.
+The skew branch changes RTL. Its physical results are tracked by the GDS badge above. The [earlier physical build](https://github.com/spandan-kumar/tt-loom/actions/runs/50668506478) covers the tracking design.
 
 
 ## Reproduce the results
