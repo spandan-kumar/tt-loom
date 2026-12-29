@@ -49,6 +49,11 @@ const presets = {
     pins: { 0: 'TX+', 1: 'TX−' },
     hint: 'B produces an ARP request. A launches Manchester half-bits and computes the FCS. Zoom in to see the two-clock half-bits. Edit a byte in B and compare the tail.',
   },
+  recover: {
+    title: 'Echo · autonomous recovery',
+    pins: { 0: 'Input', 1: 'Short', 2: 'Long' },
+    hint: 'One host command. Devices A and B send the same pulse with opposite meanings. Choose a frame below to inspect it. Compare 58 with the frozen 59 fit.',
+  },
   echo: {
     title: 'Echo · timing test',
     pins: { 0: 'Input', 1: 'Short', 2: 'Long' },
@@ -65,6 +70,7 @@ const presets = {
 };
 function presetSpec(key) {
   const p = presets[key];
+  if (key === 'recover') return { echo: recovery('restart', 88) };
   if (key === 'echo') return { echo: { ...teacher('slip'), command: 89 } };
   return {
     src: p.programs.map((k) => (k ? examples[k] : '')),

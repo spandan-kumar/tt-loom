@@ -1,6 +1,6 @@
 # Evidence and limits
 
-The current RTL suite runs 24 tests. The two newest exercise [two firmware peers](live.md) using a four-phase handshake and full-duplex SPI. Earlier additions cover [independent timing errors](skew.md), [tracking](tracking.md), [autonomous calibration](calibration.md), [sensor emulation](field.md) and [counterexample replay](relearn.md). The 15-test results below describe [baseline zero](https://github.com/spandan-kumar/tt-loom/tree/baseline-zero).
+The current RTL suite runs 25 tests. [Autonomous recovery](recovery.md) exercises one-command recovery and response-table reentry. Two other tests exercise [two firmware peers](live.md) using a four-phase handshake and full-duplex SPI. Earlier additions cover [independent timing errors](skew.md), [tracking](tracking.md), [autonomous calibration](calibration.md), [sensor emulation](field.md) and [counterexample replay](relearn.md). The 15-test results below describe [baseline zero](https://github.com/spandan-kumar/tt-loom/tree/baseline-zero).
 
 The aim is to catch a correct-looking program that puts an edge in the wrong place. The [pin tests](../test/protocols.py) can only touch the Tiny Tapeout interface. They assemble programs, load every nibble over the host bus, interact with the pins and inspect replies. The [boot test](../test/test.py) uses literal words to avoid depending on the assembler.
 
@@ -33,7 +33,11 @@ Both SAT queries return no counterexample. Together they establish FIFO refineme
 
 ## Physical checks
 
-The [Echo layout at bdbafa5](https://github.com/spandan-kumar/tt-loom/actions/runs/50703877810) passed the official GDS, precheck and gate-level jobs with the tests present at that commit. Run `git diff bdbafa5 HEAD -- src info.yaml` to check physical inputs. The two new peer programs use the same layout. Their gate results are tracked separately by [Replay routed design](https://github.com/spandan-kumar/tt-loom/actions/workflows/replay.yaml).
+The [recovery branch](https://github.com/spandan-kumar/tt-loom/actions/workflows/gds.yaml?query=branch%3Acompetition%2Fecho-recover) requires a new layout. A local IHP typical-corner mapping estimates 375,234 µm² before placement. The previous skew design measured 372,911 µm² in the same flow. See the linked workflow for routed results.
+
+### Previous skew layout
+
+The [Echo layout at bdbafa5](https://github.com/spandan-kumar/tt-loom/actions/runs/50703877810) passed the official GDS, precheck and gate-level jobs with the tests present at that commit. Run `git diff bdbafa5 c9ea4b8 -- src info.yaml` to check physical inputs. The two new peer programs use the same layout. All 24 tests passed on [the previous routed replay](https://github.com/spandan-kumar/tt-loom/actions/runs/52510044394).
 
 ### Historical baseline
 

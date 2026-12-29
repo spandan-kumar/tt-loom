@@ -28,6 +28,7 @@ jobs:
           yosys formal/fifo.ys
           python formal/calibration.py
           python formal/skew.py
+          python formal/recover.py
           python -m unittest discover -s test -p test_tools.py
 
       - name: Compare the published browser chip with RTL

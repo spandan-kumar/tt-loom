@@ -58,6 +58,29 @@ if (!quick) {
     assert(r.status & 64);
     assert.equal(r.rows.filter((x) => x.out === lane).length, 120);
   }
+  for (const [scenario, command, right, wrong, silent] of [
+    ['restart', 89, 0, 0, 72],
+    ['swap', 89, 36, 36, 0],
+    ['swap', 88, 72, 0, 0],
+    ['noise', 88, 72, 0, 38],
+    ['limit', 88, 72, 37, 0],
+    ['restart', 88, 72, 0, 0],
+  ]) {
+    const echo = recovery(scenario, command);
+    const r = run({ echo }, log);
+    const grades = gradeRecovery(echo, r.rows);
+    assert.deepEqual(
+      ['right', 'wrong', 'missing'].map((k) => grades.reduce((n, f) => n + f[k], 0)),
+      [right, wrong, silent],
+    );
+    for (const f of grades)
+      for (const t of f.tests) {
+        assert.equal(r.rows[t - 1].out, 0);
+        assert.equal(r.rows[t + 1].out, r.rows[t].out);
+        assert.equal(r.rows[t + 2].out, r.rows[t].out);
+        assert.equal(r.rows[t + 3].out, 0);
+      }
+  }
   const hw = bench(log);
   hw.cmd(120);
   for (let i = 0; i < 22; i++) hw.cmd((i * 13 + 1) & 63);

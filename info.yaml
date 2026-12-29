@@ -15,6 +15,7 @@ project:
     - "calibration.v"
     - "normalize.v"
     - "skew.v"
+    - "recover.v"
 pinout:
   ui[0]: "Host data 0"
   ui[1]: "Host data 1"

@@ -1,13 +1,19 @@
 # Loom · two programmable wire engines and a learning responder
 
-[![RTL and formal](https://github.com/spandan-kumar/tt-loom/actions/workflows/test.yaml/badge.svg?branch=competition%2Floom-live)](https://github.com/spandan-kumar/tt-loom/actions/workflows/test.yaml)
-[![Tiny Tapeout](https://github.com/spandan-kumar/tt-loom/actions/workflows/gds.yaml/badge.svg?branch=competition%2Fecho-skew)](https://github.com/spandan-kumar/tt-loom/actions/runs/50703877810)
+[![RTL and formal](https://github.com/spandan-kumar/tt-loom/actions/workflows/test.yaml/badge.svg?branch=competition%2Fecho-recover)](https://github.com/spandan-kumar/tt-loom/actions/workflows/test.yaml)
+[![Tiny Tapeout](https://github.com/spandan-kumar/tt-loom/actions/workflows/gds.yaml/badge.svg?branch=competition%2Fecho-recover)](https://github.com/spandan-kumar/tt-loom/actions/workflows/gds.yaml?query=branch%3Acompetition%2Fecho-recover)
 
 **[Run Loom in your browser](https://spandan-kumar.github.io/tt-loom/demo/live.html)** · [Design](docs/design.md) · [Instruction set](docs/isa.md) · [Examples](examples) · [Evidence and AI disclosure](docs/verification.md) · [Datasheet](docs/info.md)
 
 Loom lets you invent a protocol after fabrication and program both ends of it on the same chip. Each engine has 64 writable instructions, four outputs and access to all eight inputs. The engines share a clock and exchange bytes through FIFOs. They can talk to each other, bridge two buses, or split packet construction and line coding between them.
 
-This is our design for the [Jane Street protocol emulator challenge](https://tinytapeout.com/competitions/jane-street-tt-protocol-emulator/) on Tiny Tapeout IHP CMOS5L, 8×4 tiles. [The routed design passed GDS, precheck and gate simulation](https://github.com/spandan-kumar/tt-loom/actions/runs/50703877810). The new programs and simulator use that same RTL.
+This is our design for the [Jane Street protocol emulator challenge](https://tinytapeout.com/competitions/jane-street-tt-protocol-emulator/) on Tiny Tapeout IHP CMOS5L, 8×4 tiles. [The earlier layout passed GDS, precheck and gate simulation](https://github.com/spandan-kumar/tt-loom/actions/runs/50703877810). This branch adds recovery hardware. Check the badges for this revision.
+
+## Swap the device without telling the chip
+
+[Try autonomous recovery](docs/recovery.md). A bad lesson arrives first. Echo retries on its own, then two devices send identical pulses that require opposite answers. The chip gets all 72 scored marks right. Change the stream to **Limit · three outliers** to see exactly where it fails and when it recovers. For this branch's workbench open [demo/live.html](demo/live.html) locally. The hosted workbench follows the latest deployed layout.
+
+[![Echo recovers after a broken lesson and a change of device](demo/recover.png)](docs/recovery.md)
 
 ## Try to break the link
 
@@ -69,6 +75,7 @@ python live/check.py
 yosys formal/fifo.ys
 python formal/calibration.py
 python formal/skew.py
+python formal/recover.py
 verilator --lint-only -Wall -Wno-DECLFILENAME src/*.v
 tools/mapped.sh
 ```

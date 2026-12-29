@@ -449,3 +449,76 @@ async def skew(d):
         await check(samples, [0]*len(samples), len(samples))
         assert await bus.cmd(0) == 1
         await bus.cmd(0x7a)
+
+
+@cocotb.test()
+async def recover(d):
+    """One arm, failed startup, in-service timing swap, noise, loss, reacquisition."""
+    bus = Bus(d)
+    await bus.reset()
+    profile = dict(cuts=[1, 2, 3], rules=[
+        [1, 1, 5, 3], [0, 3, 7, 2], [0, 3, 4, 1], [0, 3, 4, 1],
+        [0, 2, 6, 4], [0, 2, 4, 3], [0, 3, 4, 1], [0, 3, 4, 1]])
+    # q7 short, q15 disputed, q27 long. The same physical mark switches meaning.
+    low, mark, high = (40, 16), (27, 23), (40, 60)
+    a = [low]*4 + [mark]*36
+    b = [high]*4 + [mark]*36
+    bad = [low]*40
+    wave = [
+        (bad, None),                   # rejected first lesson
+        (a[:9], None),                 # interrupted lesson
+        (a, None),                     # learn without a retry command
+        (a, [0]*4 + [1]*36),
+        (b, [1]*4 + [0]*36),          # swap device at frame boundary
+        ([mark]*4 + [high]*4 + [mark]*32, [None]*4 + [1]*4 + [0]*32),
+        # Two spurious q17 marks get replies but cannot teach the wrong class.
+        ([(27, 26)]*2 + [mark]*34 + [high]*4, [1]*2 + [None]*34 + [1]*4),
+        (b, [1]*4 + [0]*36),
+        (bad, [0]*40),                # first rejection keeps service alive
+        (bad, [0]*40),                # second expires at next wake
+        (b, None),
+        (b, [1]*4 + [0]*36),
+    ]
+    for custom in (False, True):
+        d.uio_in.value = 0
+        if custom:
+            await bus.cmd(0x78)
+            assert await bus.cmd(0x5a) == 64
+            for c in commands(profile)[1:-1]:
+                await bus.cmd(c)
+            await bus.cmd(0x5a)
+        else:
+            await bus.cmd(0x58)
+        previous = False
+        for number, (pairs, bits) in enumerate(wave):
+            levels = [0]*240 + [1]*20 + [0]*50 + [1]*55
+            ends = []
+            for l, h in pairs:
+                levels.extend([0]*l + [1]*h)
+                ends.append(len(levels))
+            # Leave the first partial frame low until the following wake.
+            tail = 64 if len(pairs)==40 else 0
+            levels.extend([0]*tail)
+            expected = [0]*len(levels)
+            state = 0
+            if bits is not None:
+                for end, symbol in zip(ends, bits):
+                    if symbol is None:
+                        continue
+                    if custom:
+                        state, mask, delay, width = profile["rules"][4*state + symbol]
+                    else:
+                        mask, delay, width = 1 << symbol, 4, 3
+                    expected[end+delay:end+delay+width] = [mask*2]*width
+            for i, level in enumerate(levels):
+                d.uio_in.value = level
+                await bus.tick()
+                # Wake at the 192nd low plus two synchronizer clocks.
+                live = previous if i < 193 - (64 if number else 0) else bits is not None
+                assert int(d.uio_oe.value) == (6 if live else 0), (custom, number, i)
+                assert int(d.uio_out.value) == expected[i], (custom, number, i)
+            previous = bits is not None
+        assert await bus.cmd(0) == 80
+        await bus.cmd(0x7a)
+        await bus.tick()
+        assert int(d.uio_oe.value) == 0

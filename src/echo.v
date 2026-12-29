@@ -9,7 +9,7 @@ module loom_echo (
     output wire [6:0] status
 );
     reg pin_meta, pin_sync;
-    reg running, learning, framed, tracking, skew_mode, builtin_mode;
+    reg running, learning, framed, tracking, skew_mode, recovering, builtin_mode;
     reg [4:0] count;
     reg [129:0] image;
 
@@ -27,7 +27,8 @@ module loom_echo (
             learning <= preset;
             skew_mode <= preset && !chunk[5] && !chunk[2];
             tracking <= preset && !chunk[5];
-            framed <= preset && chunk[0];
+            recovering <= preset && !chunk[5] && !chunk[0];
+            framed <= preset && (chunk[0] || !chunk[5]);
             builtin_mode <= preset;
         end else if (!running) begin
             if (write && count < 22) begin
@@ -39,7 +40,8 @@ module loom_echo (
                 learning <= teach;
                 skew_mode <= teach && !chunk[5] && !chunk[2];
                 tracking <= teach && !chunk[5];
-                framed <= teach && chunk[0];
+                recovering <= teach && !chunk[5] && !chunk[0];
+                framed <= teach && (chunk[0] || !chunk[5]);
             end
         end
     end
@@ -115,10 +117,19 @@ module loom_echo (
     wire [4:0] skew_cut;
     wire ready = skew_mode ? skew_ready : base_ready;
     wire fault = skew_mode ? skew_fault : base_fault;
-    wire [5:0] learned_cut = skew_mode ? {1'b0,skew_cut} : base_cut;
-    reg locked;
+    wire service, certified;
+    wire [4:0] boundary;
+    wire [5:0] learned_cut = recovering ? {1'b0,boundary} : skew_mode ? {1'b0,skew_cut} : base_cut;
+    reg fixed_lock;
+    wire locked = recovering ? service : fixed_lock;
+    // Consume the previous fit on the same edge that clears the fitter.
+    recover monitor(
+        .clk(clk), .clear(clear_path || !recovering), .wake(wake),
+        .valid(accepted), .q(ticks), .ready(skew_ready), .fault(skew_fault),
+        .cut(skew_cut), .locked(service), .threshold(boundary), .allow(certified)
+    );
     // An interrupted first frame never spills training data into the next.
-    wire restart = clear_path || !learning || (wake && framed && !ready && !fault);
+    wire restart = clear_path || !learning || (wake && framed && (recovering || (!ready && !fault)));
     skew robust(
         .clk(clk), .clear(restart || !skew_mode), .valid(accepted), .q(ticks),
         .ready(skew_ready), .fault(skew_fault), .cut(skew_cut)
@@ -128,8 +139,8 @@ module loom_echo (
         .valid(accepted), .width(measured), .ready(base_ready), .fault(base_fault), .cut(base_cut)
     );
     always @(posedge clk) begin
-        if (clear_path || !learning) locked <= 0;
-        else locked <= ready;
+        if (clear_path || !learning) fixed_lock <= 0;
+        else fixed_lock <= ready;
     end
     wire drive = running && (!learning || locked);
     assign status = learning ? (locked ? {1'b1,learned_cut} : {6'd0,fault}) :
@@ -146,7 +157,7 @@ module loom_echo (
     end endgenerate
 
     always @(posedge clk) begin
-        if (clear_path || !drive) begin
+        if (clear_path || !drive || (recovering && wake)) begin
             symbol <= 0;
             event_valid <= 0;
             state <= 0;
@@ -157,7 +168,7 @@ module loom_echo (
             ribbon1 <= 0;
         end else begin
             // F+2. pin_sync now contains the first low sample.
-            event_valid <= accepted;
+            event_valid <= recovering ? certified : accepted;
             symbol <= learning ? {1'b0, measured > learned_cut} :
                       (measured <= cut0) ? 0 :
                       (measured <= cut1) ? 1 :

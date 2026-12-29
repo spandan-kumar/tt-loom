@@ -159,7 +159,8 @@ function cursor(n, center = false) {
   slider.value = at;
   const row = sim.rows[at];
   let msg = 'CLK ' + at + '  ·  ';
-  if (mode.value === 'echo') msg += row.lock ? 'Locked at ' + row.cut : 'Training';
+  if (mode.value === 'recover') msg += row.lock ? 'In service · short through ' + row.cut : 'Listening';
+  else if (mode.value === 'echo') msg += row.lock ? 'Locked at ' + row.cut : 'Training';
   else
     msg += lanes
       .map((i) => {
@@ -230,7 +231,8 @@ function execute() {
     try {
       const key = mode.value,
         spec = snapshot();
-      if (key === 'echo') spec.echo = { ...teacher($('teacher').value), command: +$('counter').value };
+      if (key === 'recover') spec.echo = recovery($('scenario').value, +$('policy').value);
+      else if (key === 'echo') spec.echo = { ...teacher($('teacher').value), command: +$('counter').value };
       else spec.input = bytes(spec.external, 1)[0] ?? 0;
       sim = run(spec);
       let mask = sim.rows.reduce((m, r) => m | r.oe, 0);
@@ -240,7 +242,40 @@ function execute() {
       span = sim.rows.length;
       slider.max = span - 1;
       for (const id of ['csv', 'prev', 'next', 'fit', 'plus', 'minus']) $(id).disabled = false;
-      if (spec.echo) {
+      if (key === 'recover') {
+        const frames = gradeRecovery(spec.echo, sim.rows);
+        const box = $('frames');
+        box.replaceChildren();
+        for (const f of frames) {
+          const b = document.createElement('button');
+          b.textContent = f.name + (f.tests.length ? ' · ' + f.right + '/' + f.tests.length : '');
+          b.onclick = () => {
+            for (const child of box.children) child.setAttribute('aria-pressed', String(child === b));
+            span = 480;
+            cursor(f.tests[0] ?? f.start + 480, true);
+            $('verdict').textContent = f.tests.length
+              ? 'Same mark · 27 clocks low, 23 high. Expected ' +
+                (f.expected === 2 ? 'short' : 'long') +
+                '. ' +
+                f.right +
+                ' correct, ' +
+                f.wrong +
+                ' wrong, ' +
+                f.missing +
+                ' silent.'
+              : 'This frame supplies training data. Only the repeated marks in later frames count toward the score.';
+          };
+          box.append(b);
+        }
+        const sum = (k) => frames.reduce((n, f) => n + f[k], 0);
+        message(
+          sum('right') + ' correct · ' + sum('wrong') + ' wrong · ' + sum('missing') + ' silent',
+          sum('wrong') > 0,
+        );
+        box.children[
+          $('scenario').value === 'limit' || $('scenario').value === 'noise' ? 2 : frames.length - 1
+        ].click();
+      } else if (spec.echo) {
         const { a, b, p } = spec.echo,
           r = sim.rows.findIndex((x) => x.out);
         const reply = r < 0 ? 'No reply' : sim.rows[r].out === 2 ? 'Short' : 'Long';
@@ -298,18 +333,22 @@ function execute() {
 }
 let current;
 function select(reset = false) {
-  if (current && current !== 'echo' && !reset) drafts.set(current, snapshot());
+  if (current && !['echo', 'recover'].includes(current) && !reset) drafts.set(current, snapshot());
   current = mode.value;
-  const echo = current === 'echo';
-  document.querySelectorAll('.standard').forEach((el) => (el.hidden = echo));
+  const echo = current === 'echo',
+    recoveryMode = current === 'recover';
+  document.querySelectorAll('.recovery').forEach((el) => (el.hidden = !recoveryMode));
+  document.querySelectorAll('.standard').forEach((el) => (el.hidden = echo || recoveryMode));
   document.querySelectorAll('.echo').forEach((el) => (el.hidden = !echo));
   $('hint').textContent = presets[current].hint;
   if (reset) {
     drafts.delete(current);
     $('teacher').value = 'slip';
     $('counter').value = '89';
+    $('scenario').value = 'restart';
+    $('policy').value = '88';
   }
-  if (!echo) {
+  if (!echo && !recoveryMode) {
     const spec = drafts.get(current) || presetSpec(current);
     for (const i of lanes) {
       $('src' + i).value = spec.src[i];
@@ -326,7 +365,12 @@ function select(reset = false) {
   }
 }
 mode.onchange = () => select();
-$('teacher').onchange = $('counter').onchange = $('run').onclick = execute;
+$('scenario').onchange =
+  $('policy').onchange =
+  $('teacher').onchange =
+  $('counter').onchange =
+  $('run').onclick =
+    execute;
 $('reset').onclick = () => select(true);
 document.querySelectorAll('textarea,#duration,#float,#data0,#data1').forEach((e) =>
   e.addEventListener('input', () => {

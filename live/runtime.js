@@ -115,3 +115,54 @@ function teacher(key) {
   }
   return { runs, a, b, p };
 }
+
+// Labels and frame offsets are only used for scoring after running the chip.
+function recovery(scenario, command) {
+  const runs = [],
+    frames = [];
+  const lo = [40, 16],
+    hi = [40, 60],
+    mark = [27, 23],
+    noise = [27, 26];
+  let pos = 0;
+  function pulse([l, h]) {
+    runs.push([l, 0], [h, 1]);
+    pos += l + h;
+  }
+  function frame(name, anchor, n, expected) {
+    const start = pos,
+      tests = [];
+    pulse([240, 20]);
+    pulse([50, 55]);
+    for (let i = 0; i < 40; i++) {
+      pulse(i < n ? anchor : mark);
+      if (i >= n && expected) tests.push(pos + 4);
+    }
+    runs.push([64, 0]);
+    pos += 64;
+    frames.push({ name, start, end: pos, tests, expected });
+  }
+  if (scenario === 'restart') frame('Rejected', lo, 40);
+  frame('Learn A', lo, 4);
+  frame('Device A', lo, 4, 4);
+  if (scenario === 'noise' || scenario === 'limit') {
+    const n = scenario === 'noise' ? 2 : 3;
+    frame(n + ' outliers', noise, n, 2);
+  }
+  frame('Device B', hi, 4, 2);
+  return { command, runs, frames };
+}
+
+function gradeRecovery(plan, rows) {
+  return plan.frames.map((f) => {
+    let right = 0,
+      wrong = 0,
+      missing = 0;
+    for (const k of f.tests) {
+      if (!rows[k].out) missing++;
+      else if (rows[k].out === f.expected) right++;
+      else wrong++;
+    }
+    return { ...f, right, wrong, missing };
+  });
+}
