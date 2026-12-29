@@ -1,0 +1,75 @@
+// SPDX-License-Identifier: MIT
+const presets = {
+  rails: {
+    title: 'Dual-rail handshake',
+    programs: ['rails_a', 'rails_b'],
+    data: ['96', ''],
+    clocks: 232,
+    pins: { 0: 'Zero', 1: 'One', 4: 'Ack' },
+    hint: 'A sends 96. B acknowledges each bit and returns 96 XOR A5 = 33. Change B’s nop @4 to nop @8 and run again.',
+  },
+  spi: {
+    title: 'SPI · full duplex',
+    programs: ['spi0', ''],
+    data: ['A6', ''],
+    clocks: 210,
+    pins: { 0: 'MOSI', 1: 'Clock', 2: 'Select', 3: 'MISO' },
+    hint: 'MISO defaults to low. Set floating pins to 08 to pull it high. Try changing the clock durations or queue a second byte and capture 420 clocks.',
+  },
+  pair: {
+    title: 'SPI · two engines',
+    programs: ['spi_pair', 'spi_target'],
+    data: ['D2', '69'],
+    clocks: 215,
+    pins: { 0: 'MOSI', 1: 'Clock', 2: 'Select', 7: 'MISO' },
+    hint: 'A is the controller. B is the target. They read each other’s pins through the input synchronizers. Edit either byte and watch the two host results swap.',
+  },
+  uart: {
+    title: 'UART · loopback',
+    programs: ['uart_tx', 'uart_rx'],
+    data: ['96', ''],
+    clocks: 3700,
+    pins: { 0: 'TX / RX' },
+    hint: 'A sends 8N1. B samples A0 and reports the byte. Change one of the delays in A to see how much skew B will tolerate.',
+  },
+  usb: {
+    title: 'USB · DATA0',
+    programs: ['usb_a', 'usb_b'],
+    data: ['', 'FF FF 00 01'],
+    clocks: 2070,
+    hz: 36,
+    pins: { 0: 'D−', 1: 'D+' },
+    hint: 'B builds a DATA0 packet and computes its CRC. A inserts stuff bits and emits NRZI. Replace the four bytes with zeros to move the end of the packet.',
+  },
+  ethernet: {
+    title: 'Ethernet · ARP',
+    programs: ['manchester_a', 'arp_b'],
+    data: ['', ''],
+    clocks: 2360,
+    pins: { 0: 'TX+', 1: 'TX−' },
+    hint: 'B produces an ARP request. A launches Manchester half-bits and computes the FCS. Zoom in to see the two-clock half-bits. Edit a byte in B and compare the tail.',
+  },
+  echo: {
+    title: 'Echo · timing test',
+    pins: { 0: 'Input', 1: 'Short', 2: 'Long' },
+    hint: 'The first frame teaches Echo. The second repeats a probe 40 times. Compare old and new counters on the same input. The limit case has two valid interpretations.',
+  },
+  blank: {
+    title: 'New program',
+    programs: ['', ''],
+    data: ['', ''],
+    clocks: 128,
+    pins: { 0: 'Signal' },
+    hint: 'Write a program on A, B or both. Start with drive 1 1 @16 followed by halt. Download the assembled bytes to use with tools/host.py.',
+  },
+};
+function presetSpec(key) {
+  const p = presets[key];
+  if (key === 'echo') return { echo: { ...teacher('slip'), command: 89 } };
+  return {
+    src: p.programs.map((k) => (k ? examples[k] : '')),
+    data: p.data.slice(),
+    clocks: p.clocks,
+    input: 0,
+  };
+}

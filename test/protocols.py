@@ -483,3 +483,67 @@ async def i2c_read(d):
         assert [n-edges[offset] for n in edges[offset:offset+8]] == list(range(0,3200,400))
     await bus.tick(210)
     assert [await bus.read() for _ in range(3)] == [0x83, 0x4c, 0]
+
+
+@cocotb.test()
+async def rails(d):
+    """Two firmware peers complete a four-phase handshake at different delays."""
+    bus = Bus(d)
+    await bus.reset()
+    source = (ROOT / "examples/rails_b.loom").read_text()
+    for delay in (1, 4, 8, 31):
+        await bus.load(program("rails_a"))
+        await bus.load(assemble(source.replace("nop @4", f"nop @{delay}")), 1)
+        data = [0x96, 0, 255, 0x35]
+        for byte in data:
+            await bus.write(byte)
+        await bus.cmd(20)
+        # The only legal changes are idle -> one rail -> add ACK ->
+        # ACK alone -> idle. No timeout is built into these programs.
+        events = []
+        last = 0
+        for _ in range(32*(delay+24)):
+            pins, enables = outputs(d)
+            d.uio_in.value = pins & enables
+            await bus.tick()
+            pins, enables = outputs(d)
+            assert enables == 0x13 and not pins & ~0x13
+            if pins != last:
+                events.append(pins)
+                last = pins
+        expected = [v for x in data for bit in bits(x)
+                    for v in [1 << bit, 16 | (1 << bit), 16, 0]]
+        assert events == expected
+        for byte in data:
+            assert await bus.read(1) == byte
+            assert await bus.read(0) == (byte ^ 0xa5)
+        assert not (await bus.cmd(48)) & 0x62
+        assert not (await bus.cmd(48, 1)) & 0x62
+        await bus.cmd(19)
+        await bus.cmd(19, 1)
+
+
+@cocotb.test()
+async def spi_pair(d):
+    """A samples B3, B samples A0. No external SPI model supplies the reply."""
+    bus = await setup(d, "spi_pair", "spi_target")
+    values = [(0xd2, 0x69), (0x35, 0xfe), (0, 255), (255, 0)]
+    for a, b in values:
+        await bus.write(a)
+        await bus.write(b, 1)
+    await bus.cmd(20)
+    samples = []
+    for _ in range(len(values)*210):
+        prev, enable = outputs(d)
+        d.uio_in.value = prev & enable
+        await bus.tick()
+        pins, enable = outputs(d)
+        assert enable in (7, 0x87)
+        if pins & 2 and not prev & 2:
+            assert enable == 0x87 and not pins & 4
+            samples.append((pins & 1, pins >> 7))
+    assert samples == [(a >> i & 1, b >> i & 1)
+                       for a, b in values for i in reversed(range(8))]
+    for a, b in values:
+        assert await bus.read(0) == b
+        assert await bus.read(1) == a

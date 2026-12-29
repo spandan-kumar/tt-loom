@@ -1,0 +1,80 @@
+# Program both sides of a wire
+
+[Open the workbench](https://spandan-kumar.github.io/tt-loom/demo/live.html) or save [the single HTML file](../demo/live.html) and open it locally. Assembly, simulation and downloads work offline. Only the documentation links need a network connection.
+
+## A new protocol in a few lines
+
+Select **New program**. Enter this on A to generate a repeating signal.
+
+```text
+again: drive 1 1 @8
+drive 1 0 @7
+br always again
+```
+
+Enter this on B to count eight rising edges and report one byte.
+
+```text
+count x 7
+edge: wait 0 1
+sample 0 lsb
+wait 0 0
+loop x edge
+put host rx
+halt
+```
+
+Run for 160 clocks. B should report FF. The branch takes one clock, so A spends eight clocks in each state. The two programs communicate through pad readback. The chip has no special mode for this example.
+
+## Stretch the receiver
+
+In [the sender](../examples/rails_a.loom) an LSB launch chooses A0 or A1. The [receiver](../examples/rails_b.loom) samples A1 after it finds either rail high. A complete bit takes four transitions.
+
+| Phase | A1 A0 | B0 | Who moves next |
+|---|---|---|---|
+| Request | 01 for zero, 10 for one | 0 | B samples, waits, acknowledges |
+| Accepted | unchanged | 1 | A releases the request by driving both rails low |
+| Return | 00 | 1 | B drops its acknowledgement |
+| Idle | 00 | 0 | A can present another bit |
+
+Each side waits for the other. Increasing the receiver delay stretches the request. There is no timeout. If you suppress the acknowledgement, the sender stalls. The [pin test](../test/protocols.py) checks the entire event order for four bytes at delays of 1, 4, 8 and 31 clocks. A separate SPI test checks both data bits on every rising edge and both result queues.
+
+## Take the program to a host
+
+**BIN** saves the 24-bit words in big-endian order. For the default handshake download both programs and use [tools/host.py](../tools/host.py) with board-specific callbacks after reset. Leave the bidirectional pins free and allow driven pads to read back.
+
+```python
+from host import Loom
+
+chip = Loom(write_ui_byte, read_uo_byte)
+for lane, name in enumerate(("loom-A.bin", "loom-B.bin")):
+    with open(name, "rb") as f:
+        chip.load(f.read(), lane)
+assert chip.send(0x96)
+chip.start()
+for lane, expected in [(1, 0x96), (0, 0x33)]:
+    for _ in range(1000):
+        value = chip.recv(lane)
+        if value is not None:
+            assert value == expected
+            break
+    else:
+        raise TimeoutError("missing handshake reply")
+```
+
+This is a board bring-up recipe. No physical board has been tested.
+
+## What the scope measures
+
+Each run resets the chip and loads programs and queues through its host pins. Clock zero is the first tick after start acknowledgement. CSV includes external levels, drive values, enables, resolved pins and the two issuing instruction addresses (−1 means idle). Outputs are sampled after each rising edge. An instruction belongs to the edge on which it issued. The host sends stop commands after the displayed window, then reads results. Those commands take additional clocks, so a result near the boundary can appear after the last displayed edge.
+
+[The generator](../live/build.py) uses Yosys to flatten the Verilog, translates combinational cells to JavaScript, and commits state together on the clock edge. The model uses two logic levels, zero-initialized storage and ideal pad feedback. It does not model contention, unknowns, metastability, analog slew or post-route delays. The MHz labels just convert clock counts to time.
+
+```sh
+python3 live/check.py --quick  # published bundle, short set
+python3 live/check.py          # all presets and extra cases
+python3 live/check.py --fresh  # regenerate in memory with Yosys
+python3 live/pack.py           # rebuild demo/live.html after editing
+```
+
+The full [check](../live/check.py) compares 21 example images with the Python assembler and 58,987 clocks with Icarus. It replays raw host and pad inputs and compares host replies, drive values, output enables and instruction issues. It includes reset, loading, altered payloads and pauses, five Echo cases, and queue reads. These are finite regression tests. The [cocotb tests](../test/protocols.py) independently check protocol behavior. See [verification](verification.md) for physical results and AI assistance.

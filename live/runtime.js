@@ -1,0 +1,117 @@
+// SPDX-License-Identifier: MIT
+// One entry per clock. All programming and result reads cross the host bus.
+const hex = (v, width = 2) => v.toString(16).toUpperCase().padStart(width, '0');
+function bytes(s, limit = 8) {
+  if (!s.trim()) return [];
+  const a = s.trim().split(/[ ,\n]+/);
+  if (a.length > limit || a.some((x) => !/^([\da-f]{2})$/i.test(x)))
+    throw Error('Enter up to ' + limit + ' hex bytes, e.g. 96 A5');
+  return a.map((x) => parseInt(x, 16));
+}
+function bench(log) {
+  const edge = makeChip();
+  let ui = 0,
+    prev = { oe: 0, out: 0 };
+  function tick(input = 0, reset = 1, ena = 1) {
+    const pins = ((prev.out & prev.oe) | (input & ~prev.oe)) & 255;
+    const r = edge(ui, pins, reset, ena);
+    if (log) log.push([ui, pins, reset, ena, r.uo, r.out, r.oe, ...r.issue]);
+    r.level = ((r.out & r.oe) | (input & ~r.oe)) & 255;
+    r.input = input;
+    prev = r;
+    return r;
+  }
+  for (let i = 0; i < 6; i++) tick(0, 0);
+  for (let i = 0; i < 5; i++) tick();
+  function cmd(v) {
+    ui = ((ui & 128) ^ 128) | v;
+    for (let i = 0; i < 10; i++) {
+      const r = tick();
+      if (!((r.uo ^ ui) & 128)) return r.uo & 127;
+    }
+    throw Error('Missing host acknowledgement');
+  }
+  function load(image, payload, lane) {
+    const send = (v) => cmd(lane * 64 + v);
+    send(16);
+    for (const { word } of image) {
+      for (let k = 20; k >= 0; k -= 4) send((word >> k) & 15);
+      send(17);
+    }
+    if (send(52) !== image.length) throw Error('Image rejected');
+    for (const x of payload) {
+      send(x >> 4);
+      send(32 | (x & 15));
+    }
+  }
+  function read(lane) {
+    const send = (v) => cmd(lane * 64 + v),
+      result = [];
+    // Stop both engines before draining. The stop command preserves queues.
+    while (result.length < 8 && send(48) & 2) result.push((send(50) << 4) | send(51));
+    return result;
+  }
+  return { tick, cmd, load, read };
+}
+function run(spec, log) {
+  const hw = bench(log),
+    rows = [],
+    images = [];
+  if (spec.echo) {
+    hw.cmd(spec.echo.command);
+    for (const [n, value] of spec.echo.runs) for (let j = 0; j < n; j++) rows.push(hw.tick(value));
+    const status = hw.cmd(0);
+    return { rows, images, status, results: [[], []] };
+  }
+  for (let lane = 0; lane < 2; lane++) {
+    try {
+      const src = spec.src[lane],
+        image = src.trim() ? assemble(src) : [];
+      const payload = bytes(spec.data[lane]);
+      if (payload.length && !image.length) throw Error('No program for queued data');
+      images.push(image);
+      hw.load(image, payload, lane);
+    } catch (e) {
+      throw Error('Engine ' + 'AB'[lane] + ' · ' + e.message);
+    }
+  }
+  if (!images.some((x) => x.length)) throw Error('Enter a program in either editor');
+  if (!Number.isInteger(spec.clocks) || spec.clocks < 1 || spec.clocks > 20000)
+    throw Error('Choose 1–20,000 clocks');
+  hw.cmd(images.every((x) => x.length) ? 20 : images[0].length ? 18 : 82);
+  for (let i = 0; i < spec.clocks; i++) rows.push(hw.tick(spec.input ?? 0));
+  hw.cmd(19);
+  hw.cmd(83);
+  return { rows, images, results: [hw.read(0), hw.read(1)] };
+}
+function teacher(key) {
+  const [a, b, p] = {
+    short: [
+      [27, 15],
+      [26, 29],
+      [22, 18],
+    ],
+    long: [
+      [22, 11],
+      [21, 23],
+      [27, 23],
+    ],
+    slip: [
+      [25, 17],
+      [25, 31],
+      [24, 21],
+    ],
+    alias: [
+      [28, 16],
+      [23, 30],
+      [28, 24],
+    ],
+  }[key];
+  const runs = [];
+  for (const word of [Array.from({ length: 40 }, (_, i) => (i % 2 ? b : a)), Array(40).fill(p)]) {
+    runs.push([240, 0], [20, 1], [50, 0], [55, 1]);
+    for (const [l, h] of word) runs.push([l, 0], [h, 1]);
+    runs.push([54, 0], [48, 1]);
+  }
+  return { runs, a, b, p };
+}

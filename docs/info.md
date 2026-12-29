@@ -4,7 +4,7 @@ Loom runs two programmable wire engines on a common clock. Each has 64 instructi
 
 A launch sets four pin levels and enables on the same clock. It can apply an XOR mask selected by a data bit, shift TX and update CRC. The duration field holds that decision for 1 to 256 cycles. A loop can also fetch the next byte. This lets one program generate a packet and a second program maintain the line code.
 
-The repository includes the assembler, a Python host, example programs and a waveform viewer. The programming manual is in docs/isa.md.
+The repository includes the assembler, a Python host, example programs and a waveform viewer. Open demo/live.html offline to edit programs, inspect pin timing and export binaries. Try rails_a and rails_b together to exchange a byte using per-bit acknowledgements, or spi_pair and spi_target to exchange bytes in both directions. The programming manual is in docs/isa.md.
 
 An optional Echo mode replaces engine A with a learned pulse responder. Its host compiler infers a bounded two-state machine from black-box observations. Two 58-bit rolling schedules merge overlapping replies. Engine B can drive internal test pulses while A1 and A2 emit replies. See docs/echo.md for the full image format.
 

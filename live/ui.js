@@ -1,0 +1,345 @@
+// SPDX-License-Identifier: MIT
+const $ = (id) => document.getElementById(id);
+const mode = $('mode'),
+  wave = $('wave'),
+  slider = $('cursor'),
+  ctx = wave.getContext('2d');
+const lanes = [0, 1],
+  traces = ['#67e9bf', '#ffba80', '#bda6fc', '#91cfff', '#bda6fc', '#fda1c9', '#82e6ed', '#ff978e'];
+for (const [key, p] of Object.entries(presets)) mode.add(new Option(p.title, key));
+for (const i of lanes) {
+  const letter = 'AB'[i],
+    box = document.createElement('article');
+  box.innerHTML =
+    '<div class="bar"><b>Engine ' +
+    letter +
+    '</b><div class="right"><span id="size' +
+    i +
+    '" class="mono"></span><button id="bin' +
+    i +
+    '">BIN ↓</button></div></div>' +
+    '<div class="editor"><div class="numbers" id="nums' +
+    i +
+    '" aria-hidden="true"></div><textarea aria-label="Engine ' +
+    letter +
+    ' program" id="src' +
+    i +
+    '" spellcheck="false" wrap="off" autocorrect="off" autocapitalize="none"></textarea></div>' +
+    '<div class="row"><label>Queue <input aria-label="Engine ' +
+    letter +
+    ' hex bytes" id="data' +
+    i +
+    '" placeholder="Hex bytes" spellcheck="false"></label><span class="result" id="result' +
+    i +
+    '"></span></div>';
+  document.querySelector('.editors').append(box);
+  const el = $('src' + i);
+  el.onscroll = () => ($('nums' + i).scrollTop = el.scrollTop);
+  el.oninput = () => numbers(i);
+  $('bin' + i).onclick = () =>
+    download(
+      'loom-' + letter + '.bin',
+      Uint8Array.from(sim.images[i].flatMap(({ word: w }) => [w >> 16, w >> 8, w])),
+    );
+}
+function numbers(i) {
+  const box = $('nums' + i),
+    el = $('src' + i);
+  box.replaceChildren(
+    ...el.value.split('\n').map((_, n) => {
+      const line = document.createElement('div');
+      line.textContent = n + 1;
+      return line;
+    }),
+  );
+  box.scrollTop = el.scrollTop;
+}
+function download(name, content) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([content], { type: 'application/octet-stream' }));
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 500);
+}
+let sim,
+  at = 0,
+  first = 0,
+  span = 1,
+  channels = [],
+  left,
+  width,
+  busy = false;
+const drafts = new Map();
+function message(s, error = false) {
+  $('status').textContent = s;
+  $('status').classList.toggle('error', error);
+}
+function draw() {
+  if (!sim) return;
+  const size = wave.clientWidth,
+    height = channels.length * 48 + 47,
+    dpr = window.devicePixelRatio || 1;
+  wave.style.height = height + 'px';
+  wave.width = size * dpr;
+  wave.height = height * dpr;
+  ctx.scale(dpr, dpr);
+  ctx.font = '12px ui-monospace, monospace';
+  ctx.textBaseline = 'middle';
+  left = size < 510 ? 56 : 129;
+  width = size - left - 18;
+  const x = (k) => left + (width * (k - first)) / span;
+  function line(a, b, c, d, color) {
+    ctx.strokeStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(a, b);
+    ctx.lineTo(c, d);
+    ctx.stroke();
+  }
+  const step = 2 ** Math.max(0, Math.ceil(Math.log2((span * 72) / width)));
+  const label = (s, x, y, color) => {
+    ctx.fillStyle = color;
+    ctx.fillText(s, x, y);
+  };
+  for (let k = Math.ceil(first / step) * step; k < first + span; k += step) {
+    const p = x(k);
+    line(p, 29, p, height - 9, '#2c414c');
+    if (p < size - 40) label(k, p, 17, '#9db6c0');
+  }
+  label('CLK', 16, 17, '#9db6c0');
+  for (const [j, bit] of channels.entries()) {
+    const color = traces[bit],
+      top = 35 + 48 * j,
+      mask = 1 << bit;
+    const level = (r) => (r.level >> bit) & 1;
+    const y = (r) => top + (level(r) ? 5 : 30);
+    label('AB'[bit >> 2] + (bit & 3), 16, top + 17, color);
+    if (left > 80) label(presets[mode.value].pins[bit] || 'GPIO', 42, top + 17, '#d1dde1');
+    ctx.lineWidth = 1.7;
+    for (let k = first, end = first + span; k < end; ) {
+      const r = sim.rows[k],
+        drive = r.oe & mask;
+      let n = k + 1;
+      while (n < end && !(((sim.rows[n].oe ^ r.oe) | (sim.rows[n].level ^ r.level)) & mask)) n++;
+      if (level(r)) {
+        ctx.fillStyle = color + '13';
+        ctx.fillRect(x(k), top + 5, x(n) - x(k), 25);
+      }
+      if (!drive) ctx.setLineDash([4, 3]);
+      line(x(k), y(r), x(n), y(r), color);
+      ctx.setLineDash([]);
+      if (n < end) line(x(n), y(r), x(n), y(sim.rows[n]), color);
+      k = n;
+    }
+    ctx.lineWidth = 1;
+  }
+  if (mode.value === 'rails') {
+    for (let k = first; k < first + span; k++) {
+      const bit = sim.rows[k].out & 3;
+      if ((bit !== 1 && bit !== 2) || (k && sim.rows[k - 1].out & 3)) continue;
+      let n = k + 1;
+      while (n < first + span && (sim.rows[n].out & 3) === bit) n++;
+      if (x(n) - x(k) > 20) label(bit - 1, (x(k) + x(n)) / 2 - 4, 53 + 48 * (bit - 1), traces[bit - 1]);
+    }
+  }
+  const p = x(at + 0.5);
+  line(p, 29, p, height - 6, '#ffffffbb');
+  for (const [j, bit] of channels.entries()) {
+    ctx.beginPath();
+    ctx.arc(p, 35 + 48 * j + ((sim.rows[at].level >> bit) & 1 ? 5 : 30), 3.6, 0, Math.PI * 2);
+    ctx.fillStyle = traces[bit];
+    ctx.fill();
+  }
+  $('measure').textContent = (presets[mode.value].hz || 40) + ' MHz  ·  ' + span + ' clocks';
+}
+function cursor(n, center = false) {
+  if (!sim) return;
+  at = Math.min(Math.max(n, 0), sim.rows.length - 1);
+  if (center || at < first || at >= first + span)
+    first = Math.min(sim.rows.length - span, Math.max(0, at - Math.floor(span / 2)));
+  slider.value = at;
+  const row = sim.rows[at];
+  let msg = 'CLK ' + at + '  ·  ';
+  if (mode.value === 'echo') msg += row.lock ? 'Locked at ' + row.cut : 'Training';
+  else
+    msg += lanes
+      .map((i) => {
+        const item = sim.images[i][row.issue[i]],
+          box = $('nums' + i);
+        box.querySelector('.active')?.classList.remove('active');
+        if (item) box.children[item.number - 1]?.classList.add('active');
+        return 'AB'[i] + ' ' + (item ? item.text : '—');
+      })
+      .join('   /   ');
+  $('inspect').textContent = msg;
+  draw();
+}
+function zoom(n) {
+  if (sim) {
+    span = Math.min(sim.rows.length, Math.max(1, n));
+    cursor(at, true);
+  }
+}
+$('plus').onclick = () => zoom(Math.ceil(span / 2));
+$('minus').onclick = () => zoom(span * 2);
+$('fit').onclick = () => zoom(sim?.rows.length);
+$('next').onclick = () => cursor(at + 1);
+$('prev').onclick = () => cursor(at - 1);
+slider.oninput = () => cursor(+slider.value);
+wave.onpointerdown = (e) => {
+  if (sim) cursor(first + Math.min(span - 1, Math.max(0, Math.floor(((e.offsetX - left) / width) * span))));
+};
+window.addEventListener('resize', draw);
+$('csv').onclick = () =>
+  download(
+    'loom.csv',
+    'clock,input_hex,out_hex,oe_hex,resolved_hex,issue_a,issue_b\n' +
+      sim.rows
+        .map((r, i) => [i, hex(r.input), hex(r.out), hex(r.oe), hex(r.level), ...r.issue].join(','))
+        .join('\n'),
+  );
+function snapshot() {
+  return {
+    src: lanes.map((i) => $('src' + i).value),
+    data: lanes.map((i) => $('data' + i).value),
+    clocks: +$('duration').value,
+    external: $('float').value,
+  };
+}
+function clearTrace() {
+  sim = null;
+  ctx.clearRect(0, 0, wave.width, wave.height);
+  $('measure').textContent = '';
+  $('inspect').textContent = 'Run to capture';
+  for (const id of ['bin0', 'bin1', 'csv', 'cursor', 'prev', 'next', 'fit', 'plus', 'minus'])
+    $(id).disabled = true;
+  for (const i of lanes) {
+    $('result' + i).textContent = '';
+    $('size' + i).textContent = '';
+    $('nums' + i)
+      .querySelector('.active')
+      ?.classList.remove('active');
+  }
+}
+function execute() {
+  if (busy) return;
+  clearTrace();
+  busy = true;
+  message('Simulating…');
+  document.querySelectorAll('input,select,textarea,#run,#reset').forEach((x) => (x.disabled = true));
+  setTimeout(() => {
+    try {
+      const key = mode.value,
+        spec = snapshot();
+      if (key === 'echo') spec.echo = { ...teacher($('teacher').value), command: +$('counter').value };
+      else spec.input = bytes(spec.external, 1)[0] ?? 0;
+      sim = run(spec);
+      let mask = sim.rows.reduce((m, r) => m | r.oe, 0);
+      for (const k of Object.keys(presets[key].pins)) mask |= 1 << k;
+      channels = Array.from({ length: 8 }, (_, i) => i).filter((i) => (mask >> i) & 1);
+      first = 0;
+      span = sim.rows.length;
+      slider.max = span - 1;
+      for (const id of ['csv', 'prev', 'next', 'fit', 'plus', 'minus']) $(id).disabled = false;
+      if (spec.echo) {
+        const { a, b, p } = spec.echo,
+          r = sim.rows.findIndex((x) => x.out);
+        const reply = r < 0 ? 'No reply' : sim.rows[r].out === 2 ? 'Short' : 'Long';
+        const limit = $('teacher').value === 'alias',
+          wrong = $('teacher').value === 'long' ? reply !== 'Long' : reply !== 'Short';
+        const count = sim.rows.filter((x) => x.out).length / 3;
+        $('echoInfo').textContent =
+          'Training (low, high) · (' +
+          a.join(', ') +
+          ') and (' +
+          b.join(', ') +
+          ') × 20. Probe · (' +
+          p.join(', ') +
+          ') × 40. ' +
+          (limit
+            ? 'Two devices can send this exact waveform and require opposite replies.'
+            : 'Expected ' + ($('teacher').value === 'long' ? 'long' : 'short') + '.');
+        message(
+          reply + ' · ' + count + ' replies · ' + (limit ? 'Ambiguous' : wrong ? 'Mismatch' : 'Match'),
+          limit || wrong,
+        );
+        span = 370;
+        cursor(Math.max(0, r), true);
+      } else {
+        for (const i of lanes) {
+          const image = sim.images[i];
+          $('size' + i).textContent = image.length + ' / 64';
+          $('bin' + i).disabled = !image.length;
+          $('result' + i).textContent = 'RX  ' + (sim.results[i].map((x) => hex(x)).join(' ') || '—');
+        }
+        const faults = sim.rows.some((r) => r.afault || r.bfault);
+        const edges = sim.rows.reduce((n, r, i) => n + Number(i > 0 && r.level !== sim.rows[i - 1].level), 0);
+        message(
+          faults
+            ? 'Program fault · check the end of the image'
+            : edges + ' transitions · ' + (span / (presets[key].hz || 40)).toFixed(2) + ' µs',
+          faults,
+        );
+        cursor(
+          Math.max(
+            0,
+            sim.rows.findIndex((x) => (key === 'rails' ? x.out & 16 : x.out)),
+          ),
+        );
+      }
+    } catch (e) {
+      clearTrace();
+      message(e.message, true);
+    } finally {
+      document.querySelectorAll('input,select,textarea,#run,#reset').forEach((x) => (x.disabled = false));
+      slider.disabled = !sim;
+      busy = false;
+    }
+  }, 25);
+}
+let current;
+function select(reset = false) {
+  if (current && current !== 'echo' && !reset) drafts.set(current, snapshot());
+  current = mode.value;
+  const echo = current === 'echo';
+  document.querySelectorAll('.standard').forEach((el) => (el.hidden = echo));
+  document.querySelectorAll('.echo').forEach((el) => (el.hidden = !echo));
+  $('hint').textContent = presets[current].hint;
+  if (reset) {
+    drafts.delete(current);
+    $('teacher').value = 'slip';
+    $('counter').value = '89';
+  }
+  if (!echo) {
+    const spec = drafts.get(current) || presetSpec(current);
+    for (const i of lanes) {
+      $('src' + i).value = spec.src[i];
+      $('data' + i).value = spec.data[i];
+      numbers(i);
+    }
+    $('duration').value = spec.clocks;
+    $('float').value = spec.external ?? '00';
+  }
+  if (current !== 'blank' || drafts.has(current)) execute();
+  else {
+    clearTrace();
+    message('Ready for a program');
+  }
+}
+mode.onchange = () => select();
+$('teacher').onchange = $('counter').onchange = $('run').onclick = execute;
+$('reset').onclick = () => select(true);
+document.querySelectorAll('textarea,#duration,#float,#data0,#data1').forEach((e) =>
+  e.addEventListener('input', () => {
+    if (sim) clearTrace();
+    message('Edited · run to update');
+  }),
+);
+document.addEventListener('keydown', (e) => {
+  if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+    e.preventDefault();
+    execute();
+  }
+});
+const initial = location.hash.slice(1);
+if (Object.hasOwn(presets, initial)) mode.value = initial;
+select();

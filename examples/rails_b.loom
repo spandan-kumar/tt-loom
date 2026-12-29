@@ -1,0 +1,17 @@
+# Poll either rail. B0 acknowledges each sample.
+drive 1 0
+next: count x 7
+poll: if 0 1 found
+if 1 0 poll
+found: sample 1 lsb
+nop @4
+drive 1 1
+wait 0 0
+wait 1 0
+drive 1 0
+loop x poll
+put host rx
+alu rx
+alu xor 0xa5
+put link tx
+br always next

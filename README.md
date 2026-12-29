@@ -1,4 +1,29 @@
-# Loom Echo · teach a chip by probing another
+# Loom · two programmable wire engines and a learning responder
+
+[![RTL and formal](https://github.com/spandan-kumar/tt-loom/actions/workflows/test.yaml/badge.svg?branch=competition%2Floom-live)](https://github.com/spandan-kumar/tt-loom/actions/workflows/test.yaml)
+[![Tiny Tapeout](https://github.com/spandan-kumar/tt-loom/actions/workflows/gds.yaml/badge.svg?branch=competition%2Fecho-skew)](https://github.com/spandan-kumar/tt-loom/actions/runs/50703877810)
+
+**[Run Loom in your browser](https://spandan-kumar.github.io/tt-loom/demo/live.html)** · [Design](docs/design.md) · [Instruction set](docs/isa.md) · [Examples](examples) · [Evidence and AI disclosure](docs/verification.md) · [Datasheet](docs/info.md)
+
+Loom lets you invent a protocol after fabrication and program both ends of it on the same chip. Each engine has 64 writable instructions, four outputs and access to all eight inputs. The engines share a clock and exchange bytes through FIFOs. They can talk to each other, bridge two buses, or split packet construction and line coding between them.
+
+This is our design for the [Jane Street protocol emulator challenge](https://tinytapeout.com/competitions/jane-street-tt-protocol-emulator/) on Tiny Tapeout IHP CMOS5L, 8×4 tiles. [The routed design passed GDS, precheck and gate simulation](https://github.com/spandan-kumar/tt-loom/actions/runs/50703877810). The new programs and simulator use that same RTL.
+
+## Try to break the link
+
+1. Open the [dual-rail experiment](https://spandan-kumar.github.io/tt-loom/demo/live.html#rails) or open [demo/live.html](demo/live.html) offline. A sends hex `96`, low bit first. B acknowledges every bit, reports `96`, then sends `96 XOR A5` back through the link. A reports `33`.
+2. In B change `nop @4` to `nop @8` and press **Run**. The gaps stretch and the bytes survive. Now replace B’s `drive 1 1` with `drive 1 0`. A holds the first bit forever waiting for the missing acknowledgement. Click a trace to inspect the instructions.
+3. Switch to [two-engine SPI](https://spandan-kumar.github.io/tt-loom/demo/live.html#pair). The same silicon now exchanges two bytes simultaneously on a serial clock. Edit either program, export the binary or [write a protocol from scratch](docs/live.md).
+
+[![Loom workbench showing data rails, acknowledgement and both programs](demo/live.png)](https://spandan-kumar.github.io/tt-loom/demo/live.html)
+
+The workbench executes a model generated from Verilog. The separate [packet viewer](demo/index.html) lets you inspect individual bytes in captured Ethernet and USB waveforms.
+
+## Can the chip learn the timing itself?
+
+[Give Echo a two-clock error](https://spandan-kumar.github.io/tt-loom/demo/live.html#echo). With counter `5D`, all 40 probes get the wrong reply. Select `59` to recover all 40 using the same training frame. Then choose **Limit · ambiguous** to see why even perfect timing measurements cannot always settle the answer.
+
+Echo can take over engine A while B stays programmable. The chip learns pulse timing autonomously. For stateful devices the host probes a resettable peripheral, infers a bounded model and loads a response table. [See the frozen Loom baseline](https://github.com/spandan-kumar/tt-loom/tree/baseline-zero).
 
 **[When both edges move](docs/skew.md)**
 
@@ -26,33 +51,11 @@ Two writes exposed a protocol change. The host learned the new behavior and comp
 
 **Try it without examples.** Run `python3 tools/selftest.py --no-examples`. Given only the old profile and access to resettable pins, the host discovers which two writes and read expose the change. [Why pairs miss it and 63 extra checks suffice under the two-state model](docs/relearn.md#take-the-usage-examples-away).
 
-**[Try the learned peripheral demo](docs/echo.md)** · [Frozen baseline zero](https://github.com/spandan-kumar/tt-loom/tree/baseline-zero)
-
 **[Try preflight](docs/echo.md#test-a-device-before-loading-it)** with `python3 tools/teach.py`. See two devices agree in training, then watch one fail a two-pulse test.
-
-This experimental branch adds a pulse-response scheduler. Probe a resettable device through pins, infer a bounded state machine on the host and load 22 chunks into the chip. One engine schedules overlapping replies while the other remains programmable. The normal dual-engine personality remains available after reset.
-
-## Original Loom architecture
-
-[![RTL and formal](https://github.com/spandan-kumar/tt-loom/actions/workflows/test.yaml/badge.svg?branch=competition%2Fecho-skew)](https://github.com/spandan-kumar/tt-loom/actions/workflows/test.yaml)
-[![Tiny Tapeout](https://github.com/spandan-kumar/tt-loom/actions/workflows/gds.yaml/badge.svg?branch=competition%2Fecho-skew)](https://github.com/spandan-kumar/tt-loom/actions/workflows/gds.yaml)
-
-**[Design story](docs/design.md)** · [Instruction set and host bus](docs/isa.md) · [Example programs](examples) · [Verification](docs/verification.md) · [Datasheet](docs/info.md)
-
-Give Loom two programs and a clock. One program can decide what to say while the other puts each edge on the wire. For a different job, one can listen to a UART and forward bytes to the other, which translates them to SPI without host intervention.
-
-This is an entry for the [Jane Street protocol emulator challenge](https://tinytapeout.com/competitions/jane-street-tt-protocol-emulator/) on Tiny Tapeout IHP CMOS5L, 8×4 tiles. Both engines have the same RTL. There are no protocol selectors.
-
-![Ethernet start delimiter from the pin simulation](demo/preview.png)
-
-Open [demo/index.html](demo/index.html) locally after cloning. Pick any of 72 Ethernet bytes or eight USB bytes. The plots use recorded RTL samples. Select USB byte 2 to see where the serializer inserted an extra bit.
-
-The skew branch changes RTL. Its physical results are tracked by the GDS badge above. The [earlier physical build](https://github.com/spandan-kumar/tt-loom/actions/runs/50668506478) covers the tracking design.
-
 
 ## Reproduce the results
 
-Use Python 3.11 or 3.12, GNU Make, Icarus Verilog 13, Yosys and Verilator. The assembler uses only the Python standard library.
+Use Python 3.11 or 3.12, GNU Make, Icarus Verilog 13, Yosys, Node.js 20+ and Verilator. The assembler uses only the Python standard library.
 
 ```sh
 python3 -m venv .venv
@@ -62,7 +65,10 @@ python tools/loom.py examples/uart_tx.loom -o uart.bin
 python -m unittest discover -s test -p test_tools.py
 tools/test.sh
 python tools/capture.py
+python live/check.py
 yosys formal/fifo.ys
+python formal/calibration.py
+python formal/skew.py
 verilator --lint-only -Wall -Wno-DECLFILENAME src/*.v
 tools/mapped.sh
 ```
@@ -90,6 +96,8 @@ All rates below are calculated from tested clock counts. Use 40 MHz except for U
 
 | Program under examples/ | Pins and prerequisites | Scope |
 |---|---|---|
+| rails_a + rails_b | A0 zero, A1 one, B0 acknowledge. Queue a byte on A | Four-phase handshake, transformed reply via FIFO |
+| spi_pair + spi_target | A0 MOSI, A1 SCK, A2 select, B3 MISO. Queue a byte on each | Two firmware peers exchange bytes |
 | uart_tx, uart_rx | A0 | 115,274 baud, 8N1. RX checks start and stop |
 | spi0 through spi3 | A0 MOSI, A1 SCK, A2 CS#, A3 MISO | 2 MHz full duplex, one byte per select |
 | spi_target | Same wiring, response queued first | Mode 0 target, one byte per select, tested at 2 MHz |

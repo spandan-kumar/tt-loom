@@ -1,6 +1,6 @@
 # Evidence and limits
 
-The current RTL suite runs 20 tests, including [autonomous calibration](calibration.md), [sensor emulation](field.md) and [counterexample replay](relearn.md). These tests have also run against a functional cell mapping. The historical results below describe baseline zero. Echo also passes the 15 baseline tests and two new tests in RTL and mapped simulation. Its local estimate is 358,392 µm² using the same script. Check the branch-specific GDS workflow for physical status. Codex agents built competing schedulers and a host learner in AI Silicon Lab. The smaller Ribbon design was integrated here after peer mutation tests and independent replay. See [Echo](echo.md).
+The current RTL suite runs 24 tests. The two newest exercise [two firmware peers](live.md) using a four-phase handshake and full-duplex SPI. Earlier additions cover [independent timing errors](skew.md), [tracking](tracking.md), [autonomous calibration](calibration.md), [sensor emulation](field.md) and [counterexample replay](relearn.md). The 15-test results below describe [baseline zero](https://github.com/spandan-kumar/tt-loom/tree/baseline-zero).
 
 The aim is to catch a correct-looking program that puts an edge in the wrong place. The [pin tests](../test/protocols.py) can only touch the Tiny Tapeout interface. They assemble programs, load every nibble over the host bus, interact with the pins and inspect replies. The [boot test](../test/test.py) uses literal words to avoid depending on the assembler.
 
@@ -33,14 +33,18 @@ Both SAT queries return no counterexample. Together they establish FIFO refineme
 
 ## Physical checks
 
-The [official Tiny Tapeout workflow](https://github.com/spandan-kumar/tt-loom/actions/runs/49093710635) builds the physical design from commit eefa4fb. Verify consistency with `git diff eefa4fb HEAD -- src info.yaml`. The workflow runs gate simulation against the tests present at the build commit. The wider protocol suite was added after starting that build.
+The [Echo layout at bdbafa5](https://github.com/spandan-kumar/tt-loom/actions/runs/50703877810) passed the official GDS, precheck and gate-level jobs with the tests present at that commit. Run `git diff bdbafa5 HEAD -- src info.yaml` to check physical inputs. The two new peer programs use the same layout. Their gate results are tracked separately by [Replay routed design](https://github.com/spandan-kumar/tt-loom/actions/workflows/replay.yaml).
+
+### Historical baseline
+
+The [original Tiny Tapeout workflow](https://github.com/spandan-kumar/tt-loom/actions/runs/49093710635) builds the physical design from commit eefa4fb. Verify consistency with `git diff eefa4fb HEAD -- src info.yaml`. The workflow runs gate simulation against the tests present at the build commit. The wider protocol suite was added after starting that build.
 
 The local mapping estimate uses Yosys 0.68+post and the CMOS5L typical 1.20 V, 25 °C library. It reports 12,954 cells and 336,031 µm² before placement. The area excludes clock-tree work, routing and physical-only cells. Use the official run for sign-off.
 
 ## AI assistance
 
-OpenAI Codex read the brief, chose the architecture, implemented the RTL, assembler, host driver, programs, tests, proof harness, demo and write-up, and ran the tools. The same assistant authored the design and its tests. Common misunderstandings can therefore survive both. Independent checks include zlib for Ethernet, a reversed-bit-order USB CRC implementation, pin-level decoders, a separate queue representation, a one-clock timing mutation and cell simulation. There has been no physical board test. In particular these results do not validate pad jitter, metastability margins or compliance with USB or Ethernet electrical specifications.
+OpenAI Codex read the brief, chose the architecture, implemented the RTL, assembler, host driver, programs, tests, proof harness, browser compiler, workbench, demo and write-up, and ran the tools. The same assistant authored the design and its tests. Common misunderstandings can therefore survive both. Independent checks include zlib for Ethernet, a reversed-bit-order USB CRC implementation, pin-level decoders, a separate queue representation, a one-clock timing mutation and cell simulation. There has been no physical board test. In particular these results do not validate pad jitter, metastability margins or compliance with USB or Ethernet electrical specifications.
 
-### Replay an existing layout
+## Replay an existing layout
 
 Successful GDS builds on the default competition branch trigger a replay. To replay after test-only changes, run the [replay workflow](https://github.com/spandan-kumar/tt-loom/actions/workflows/replay.yaml) with the numeric ID from a successful GDS run. It verifies the source files, hardening configuration and metadata against the layout artifact, feeds that artifact to the official TT gate simulator with the current tests and compares the two captured packet traces byte for byte with RTL. When those checks pass it installs the interactive demo alongside the standard TT layout viewer. An expired artifact requires a new GDS run.

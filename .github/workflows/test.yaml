@@ -30,6 +30,9 @@ jobs:
           python formal/skew.py
           python -m unittest discover -s test -p test_tools.py
 
+      - name: Compare the published browser chip with RTL
+        run: python live/check.py
+
       - name: Run tests
         run: |
           cd test

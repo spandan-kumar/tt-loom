@@ -55,7 +55,7 @@ jobs:
       - name: Compare recovered pin captures with RTL
         run: |
           python tools/capture.py
-          git diff --exit-code -- demo/traces.js
+          git diff --exit-code -- demo/traces.js demo/repair.html demo/field.html
 
   # Preserve TT's viewer at the root, with the pin demo under /demo/.
   viewer:
