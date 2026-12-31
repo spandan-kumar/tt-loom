@@ -6,6 +6,8 @@ A launch sets four pin levels and enables on the same clock. It can apply an XOR
 
 The repository includes the assembler, a Python host, example programs and a waveform viewer. Open demo/live.html offline to edit programs, inspect pin timing and export binaries. Try rails_a and rails_b together to exchange a byte using per-bit acknowledgements, or spi_pair and spi_target to exchange bytes in both directions. The programming manual is in docs/isa.md.
 
+Send 5c hex for input repair. Keep A0 low for 160 clocks or more. Follow with 20 high, 50 low and 55 high, then 40 symbols. Subsequent packets receive replies eight clocks after the corresponding falling edges. Detected merged symbols cost two slots. Command 5e selects this mode for a loaded table. See docs/sync.md for timing assumptions and omissions.
+
 Send 58 hex to teach Echo with automatic recovery. An accepted 40-symbol lesson enables replies at the next frame. Each new frame supplies fresh evidence for disputed symbols. Leave A0 low for at least 192 clocks between frames and send two header pulses before the data. See docs/recovery.md for response eligibility and deliberate omissions.
 
 An optional Echo mode replaces engine A with a learned pulse responder. Its host compiler infers a bounded two-state machine from black-box observations. Two 58-bit rolling schedules merge overlapping replies. Engine B can drive internal test pulses while A1 and A2 emit replies. See docs/echo.md for the full image format.

@@ -74,6 +74,9 @@ function message(s, error = false) {
   $('status').textContent = s;
   $('status').classList.toggle('error', error);
 }
+function plotted(r) {
+  return r.level | (r.sample << 8);
+}
 function draw() {
   if (!sim) return;
   const size = wave.clientWidth,
@@ -107,19 +110,19 @@ function draw() {
   }
   label('CLK', 16, 17, '#9db6c0');
   for (const [j, bit] of channels.entries()) {
-    const color = traces[bit],
+    const color = bit === 8 ? '#f5d77c' : traces[bit],
       top = 35 + 48 * j,
       mask = 1 << bit;
-    const level = (r) => (r.level >> bit) & 1;
+    const level = (r) => (plotted(r) >> bit) & 1;
     const y = (r) => top + (level(r) ? 5 : 30);
-    label('AB'[bit >> 2] + (bit & 3), 16, top + 17, color);
+    label(bit === 8 ? 'RX' : 'AB'[bit >> 2] + (bit & 3), 16, top + 17, color);
     if (left > 80) label(presets[mode.value].pins[bit] || 'GPIO', 42, top + 17, '#d1dde1');
     ctx.lineWidth = 1.7;
     for (let k = first, end = first + span; k < end; ) {
       const r = sim.rows[k],
-        drive = r.oe & mask;
+        drive = bit === 8 || r.oe & mask;
       let n = k + 1;
-      while (n < end && !(((sim.rows[n].oe ^ r.oe) | (sim.rows[n].level ^ r.level)) & mask)) n++;
+      while (n < end && !(((sim.rows[n].oe ^ r.oe) | (plotted(sim.rows[n]) ^ plotted(r))) & mask)) n++;
       if (level(r)) {
         ctx.fillStyle = color + '13';
         ctx.fillRect(x(k), top + 5, x(n) - x(k), 25);
@@ -145,8 +148,8 @@ function draw() {
   line(p, 29, p, height - 6, '#ffffffbb');
   for (const [j, bit] of channels.entries()) {
     ctx.beginPath();
-    ctx.arc(p, 35 + 48 * j + ((sim.rows[at].level >> bit) & 1 ? 5 : 30), 3.6, 0, Math.PI * 2);
-    ctx.fillStyle = traces[bit];
+    ctx.arc(p, 35 + 48 * j + ((plotted(sim.rows[at]) >> bit) & 1 ? 5 : 30), 3.6, 0, Math.PI * 2);
+    ctx.fillStyle = bit === 8 ? '#f5d77c' : traces[bit];
     ctx.fill();
   }
   $('measure').textContent = (presets[mode.value].hz || 40) + ' MHz  ·  ' + span + ' clocks';
@@ -159,7 +162,8 @@ function cursor(n, center = false) {
   slider.value = at;
   const row = sim.rows[at];
   let msg = 'CLK ' + at + '  ·  ';
-  if (mode.value === 'recover') msg += row.lock ? 'In service · short through ' + row.cut : 'Listening';
+  if (mode.value === 'sync') msg += row.damage ? 'Damage flagged' : row.lock ? 'In service' : 'Listening';
+  else if (mode.value === 'recover') msg += row.lock ? 'In service · short through ' + row.cut : 'Listening';
   else if (mode.value === 'echo') msg += row.lock ? 'Locked at ' + row.cut : 'Training';
   else
     msg += lanes
@@ -193,9 +197,11 @@ window.addEventListener('resize', draw);
 $('csv').onclick = () =>
   download(
     'loom.csv',
-    'clock,input_hex,out_hex,oe_hex,resolved_hex,issue_a,issue_b\n' +
+    'clock,input_hex,out_hex,oe_hex,resolved_hex,issue_a,issue_b,sample,damage\n' +
       sim.rows
-        .map((r, i) => [i, hex(r.input), hex(r.out), hex(r.oe), hex(r.level), ...r.issue].join(','))
+        .map((r, i) =>
+          [i, hex(r.input), hex(r.out), hex(r.oe), hex(r.level), ...r.issue, r.sample, r.damage].join(','),
+        )
         .join('\n'),
   );
 function snapshot() {
@@ -231,7 +237,8 @@ function execute() {
     try {
       const key = mode.value,
         spec = snapshot();
-      if (key === 'recover') spec.echo = recovery($('scenario').value, +$('policy').value);
+      if (key === 'sync') spec.echo = syncStream($('damage').value, +$('receiver').value);
+      else if (key === 'recover') spec.echo = recovery($('scenario').value, +$('policy').value);
       else if (key === 'echo') spec.echo = { ...teacher($('teacher').value), command: +$('counter').value };
       else spec.input = bytes(spec.external, 1)[0] ?? 0;
       sim = run(spec);
@@ -242,7 +249,40 @@ function execute() {
       span = sim.rows.length;
       slider.max = span - 1;
       for (const id of ['csv', 'prev', 'next', 'fit', 'plus', 'minus']) $(id).disabled = false;
-      if (key === 'recover') {
+      if (key === 'sync') {
+        channels = [0, 8, 1, 2];
+        const box = $('syncFrames');
+        box.replaceChildren();
+        const frames = syncGrades(spec.echo, sim.rows);
+        for (const f of frames.slice(1)) {
+          const b = document.createElement('button');
+          b.textContent = f.name + ' · ' + f.right + '/' + f.tests.length;
+          b.onclick = () => {
+            for (const c of box.children) c.setAttribute('aria-pressed', String(c === b));
+            const fault = $('damage').value;
+            const n = f.name === 'Next packet' ? 0 : fault === 'truncate' ? 10 : 11;
+            span = fault === 'noise' ? 240 : 440;
+            cursor(f.tests[n][0] - 45, true);
+            message(
+              f.right + ' correct · ' + f.wrong + ' wrong · ' + f.silent + ' silent · ' + f.extra + ' extra',
+              f.wrong + f.extra > 0,
+            );
+            const why = {
+              noise: 'Each data low has a three-clock spike. Each high has a two-clock notch.',
+              mark: 'Erasing a mark joins two lows into a 96-clock low.',
+              gap: 'Erasing a gap joins two highs into a 116-clock high.',
+              truncate: 'Only eleven requests arrive before the next header.',
+              alias: 'The joined low looks legal. The receiver also mistakes the trailer for data.',
+            };
+            $('syncVerdict').textContent =
+              f.name === 'Next packet'
+                ? 'The same chip hears a fresh header and forty requests. No host intervention.'
+                : why[fault] + ' The score covers this packet only.';
+          };
+          box.append(b);
+        }
+        box.firstChild.click();
+      } else if (key === 'recover') {
         const frames = gradeRecovery(spec.echo, sim.rows);
         const box = $('frames');
         box.replaceChildren();
@@ -333,12 +373,14 @@ function execute() {
 }
 let current;
 function select(reset = false) {
-  if (current && !['echo', 'recover'].includes(current) && !reset) drafts.set(current, snapshot());
+  if (current && !['echo', 'recover', 'sync'].includes(current) && !reset) drafts.set(current, snapshot());
   current = mode.value;
   const echo = current === 'echo',
-    recoveryMode = current === 'recover';
+    recoveryMode = current === 'recover',
+    syncMode = current === 'sync';
+  document.querySelectorAll('.sync').forEach((el) => (el.hidden = !syncMode));
   document.querySelectorAll('.recovery').forEach((el) => (el.hidden = !recoveryMode));
-  document.querySelectorAll('.standard').forEach((el) => (el.hidden = echo || recoveryMode));
+  document.querySelectorAll('.standard').forEach((el) => (el.hidden = echo || recoveryMode || syncMode));
   document.querySelectorAll('.echo').forEach((el) => (el.hidden = !echo));
   $('hint').textContent = presets[current].hint;
   if (reset) {
@@ -347,8 +389,10 @@ function select(reset = false) {
     $('counter').value = '89';
     $('scenario').value = 'restart';
     $('policy').value = '88';
+    $('damage').value = 'noise';
+    $('receiver').value = '92';
   }
-  if (!echo && !recoveryMode) {
+  if (!echo && !recoveryMode && !syncMode) {
     const spec = drafts.get(current) || presetSpec(current);
     for (const i of lanes) {
       $('src' + i).value = spec.src[i];
@@ -365,7 +409,9 @@ function select(reset = false) {
   }
 }
 mode.onchange = () => select();
-$('scenario').onchange =
+$('damage').onchange =
+  $('receiver').onchange =
+  $('scenario').onchange =
   $('policy').onchange =
   $('teacher').onchange =
   $('counter').onchange =

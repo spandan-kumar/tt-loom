@@ -81,6 +81,22 @@ if (!quick) {
         assert.equal(r.rows[t + 3].out, 0);
       }
   }
+  for (const [fault, cmd, score] of [
+    ['noise', 92, [40, 0, 0, 0]],
+    ['noise', 88, [0, 0, 40, 0]],
+    ['mark', 92, [38, 0, 2, 0]],
+    ['gap', 92, [38, 0, 2, 0]],
+    ['alias', 92, [38, 1, 1, 1]],
+    ['truncate', 92, [11, 0, 0, 0]],
+    ['mark', 88, [38, 1, 1, 1]],
+    ['gap', 88, [39, 0, 1, 1]],
+  ]) {
+    const echo = syncStream(fault, cmd),
+      r = run({ echo }, log);
+    const stats = syncGrades(echo, r.rows).map((f) => [f.right, f.wrong, f.silent, f.extra]);
+    assert.deepEqual(stats[1], score, fault);
+    assert.deepEqual(stats[2], [40, 0, 0, 0]);
+  }
   const hw = bench(log);
   hw.cmd(120);
   for (let i = 0; i < 22; i++) hw.cmd((i * 13 + 1) & 63);

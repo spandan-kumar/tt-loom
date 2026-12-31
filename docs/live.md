@@ -66,7 +66,7 @@ This is a board bring-up recipe. No physical board has been tested.
 
 ## What the scope measures
 
-Each run resets the chip and loads programs and queues through its host pins. Clock zero is the first tick after start acknowledgement. CSV includes external levels, drive values, enables, resolved pins and the two issuing instruction addresses (−1 means idle). Outputs are sampled after each rising edge. An instruction belongs to the edge on which it issued. The host sends stop commands after the displayed window, then reads results. Those commands take additional clocks, so a result near the boundary can appear after the last displayed edge.
+Each run resets the chip and loads programs and queues through its host pins. Clock zero is the first tick after start acknowledgement. CSV includes external levels, drive values, enables, resolved pins, Echo’s internal sample and damage flag, and the two issuing instruction addresses (−1 means idle). Outputs are sampled after each rising edge. An instruction belongs to the edge on which it issued. The host sends stop commands after the displayed window, then reads results. Those commands take additional clocks, so a result near the boundary can appear after the last displayed edge.
 
 [The generator](../live/build.py) uses Yosys to flatten the Verilog, translates combinational cells to JavaScript, and commits state together on the clock edge. The model uses two logic levels, zero-initialized storage and ideal pad feedback. It does not model contention, unknowns, metastability, analog slew or post-route delays. The MHz labels just convert clock counts to time.
 
@@ -77,4 +77,4 @@ python3 live/check.py --fresh  # regenerate in memory with Yosys
 python3 live/pack.py           # rebuild demo/live.html after editing
 ```
 
-The full [check](../live/check.py) compares 21 example images with the Python assembler and 124,745 clocks with Icarus. It replays raw host and pad inputs and compares host replies, drive values, output enables and instruction issues. It includes reset, loading, altered payloads and pauses, Echo timing and recovery cases, and queue reads. These are finite regression tests. The [cocotb tests](../test/protocols.py) independently check protocol behavior. See [verification](verification.md) for physical results and AI assistance.
+The full [check](../live/check.py) compares 21 example images with the Python assembler and 219,121 clocks with Icarus. It replays raw host and pad inputs and compares host replies, drive values, output enables and instruction issues. It includes reset, loading, altered payloads and pauses, Echo timing, recovery and synchronization cases, and queue reads. These are finite regression tests. The [cocotb tests](../test/protocols.py) independently check protocol behavior. See [verification](verification.md) for physical results and AI assistance.

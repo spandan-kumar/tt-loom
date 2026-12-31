@@ -1,13 +1,19 @@
 # Loom · two programmable wire engines and a learning responder
 
-[![RTL and formal](https://github.com/spandan-kumar/tt-loom/actions/workflows/test.yaml/badge.svg?branch=competition%2Fecho-recover)](https://github.com/spandan-kumar/tt-loom/actions/workflows/test.yaml)
-[![Tiny Tapeout](https://github.com/spandan-kumar/tt-loom/actions/workflows/gds.yaml/badge.svg?branch=competition%2Fecho-recover)](https://github.com/spandan-kumar/tt-loom/actions/workflows/gds.yaml?query=branch%3Acompetition%2Fecho-recover)
+[![RTL and formal](https://github.com/spandan-kumar/tt-loom/actions/workflows/test.yaml/badge.svg?branch=competition%2Fecho-sync)](https://github.com/spandan-kumar/tt-loom/actions/workflows/test.yaml)
+[![Tiny Tapeout](https://github.com/spandan-kumar/tt-loom/actions/workflows/gds.yaml/badge.svg?branch=competition%2Fecho-sync)](https://github.com/spandan-kumar/tt-loom/actions/workflows/gds.yaml?query=branch%3Acompetition%2Fecho-sync)
 
 **[Run Loom in your browser](https://spandan-kumar.github.io/tt-loom/demo/live.html)** · [Design](docs/design.md) · [Instruction set](docs/isa.md) · [Examples](examples) · [Evidence and AI disclosure](docs/verification.md) · [Datasheet](docs/info.md)
 
 Loom lets you invent a protocol after fabrication and program both ends of it on the same chip. Each engine has 64 writable instructions, four outputs and access to all eight inputs. The engines share a clock and exchange bytes through FIFOs. They can talk to each other, bridge two buses, or split packet construction and line coding between them.
 
-This is our design for the [Jane Street protocol emulator challenge](https://tinytapeout.com/competitions/jane-street-tt-protocol-emulator/) on Tiny Tapeout IHP CMOS5L, 8×4 tiles. [The earlier layout passed GDS, precheck and gate simulation](https://github.com/spandan-kumar/tt-loom/actions/runs/50703877810). This branch adds recovery hardware. Check the badges for this revision.
+This is our design for the [Jane Street protocol emulator challenge](https://tinytapeout.com/competitions/jane-street-tt-protocol-emulator/) on Tiny Tapeout IHP CMOS5L, 8×4 tiles. [The earlier layout passed GDS, precheck and gate simulation](https://github.com/spandan-kumar/tt-loom/actions/runs/52586980855). This branch adds input repair and a header detector. Check the badges for this revision.
+
+## Delete a pulse and watch the receiver recover
+
+Open [demo/live.html](demo/live.html) locally and choose **Echo · self-healing sync**. Inject 80 bursts into one packet. The old receiver misses all 40 replies. The new one gets all 40. Now erase a complete gap between two marks. Echo skips the damaged pair and keeps the remaining replies aligned. [See how it works and the hidden loss that still fools it](docs/sync.md).
+
+[![Wire, internal sample and response strobes in the synchronization experiment](demo/sync.png)](docs/sync.md)
 
 ## Swap the device without telling the chip
 
@@ -76,6 +82,7 @@ yosys formal/fifo.ys
 python formal/calibration.py
 python formal/skew.py
 python formal/recover.py
+python formal/resync.py
 verilator --lint-only -Wall -Wno-DECLFILENAME src/*.v
 tools/mapped.sh
 ```

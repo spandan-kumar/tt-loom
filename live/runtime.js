@@ -15,7 +15,7 @@ function bench(log) {
   function tick(input = 0, reset = 1, ena = 1) {
     const pins = ((prev.out & prev.oe) | (input & ~prev.oe)) & 255;
     const r = edge(ui, pins, reset, ena);
-    if (log) log.push([ui, pins, reset, ena, r.uo, r.out, r.oe, ...r.issue]);
+    if (log) log.push([ui, pins, reset, ena, r.uo, r.out, r.oe, ...r.issue, r.sample, r.damage]);
     r.level = ((r.out & r.oe) | (input & ~r.oe)) & 255;
     r.input = input;
     prev = r;
@@ -164,5 +164,68 @@ function gradeRecovery(plan, rows) {
       else wrong++;
     }
     return { ...f, right, wrong, missing };
+  });
+}
+
+// The original labels and edge locations stay outside the host and DUT.
+function syncStream(fault, command) {
+  const line = [],
+    frames = [];
+  const delay = command === 92 ? 8 : 4;
+  function pulse(l, h) {
+    for (let i = 0; i < l; i++) line.push(0);
+    for (let i = 0; i < h; i++) line.push(1);
+    return line.length;
+  }
+  for (const name of ['Learn', 'Damaged', 'Next packet']) {
+    const edit = name === 'Damaged' ? fault : '';
+    const start = line.length;
+    pulse(220, 20);
+    pulse(50, 55);
+    const tests = [];
+    for (let i = 0; i < (edit === 'truncate' ? 11 : 40); i++) {
+      const short = edit === 'alias' && (i === 10 || i === 11);
+      const high = short ? (i % 2 ? 36 : 10) : i % 2 ? 60 : 16;
+      const end = pulse(short ? 24 : 40, high);
+      if (edit === 'noise') {
+        line.fill(1, end - high - 15, end - high - 12);
+        line.fill(0, end - high + 7, end - high + 9);
+      }
+      if (i === 10) {
+        if (edit === 'mark' || edit === 'alias') line.fill(0, end - high, end);
+      }
+      if (i === 11 && edit === 'gap') {
+        // Replace the original space, leaving the test clock positions intact.
+        line.fill(1, end - high - 40, end - high);
+      }
+      if (name !== 'Learn') tests.push([line.length + delay, i % 2 ? 4 : 2]);
+    }
+    if (edit !== 'truncate') pulse(40, 42);
+    frames.push({ name, start, end: line.length, tests });
+  }
+  line.push(...Array(96).fill(0));
+  const runs = [];
+  for (const v of line)
+    if (runs.length && runs.at(-1)[1] === v) runs.at(-1)[0]++;
+    else runs.push([1, v]);
+  return { runs, frames, command };
+}
+function syncGrades(plan, rows) {
+  return plan.frames.map((f) => {
+    let right = 0,
+      wrong = 0,
+      silent = 0,
+      extra = 0;
+    const tests = new Map(f.tests);
+    for (const [k, v] of tests) {
+      if (!rows[k].out) silent++;
+      else if (rows[k].out === v) right++;
+      else wrong++;
+    }
+    const latency = plan.command === 92 ? 8 : 4;
+    for (let k = f.start + latency + 1; k <= f.end + latency; k++) {
+      if (rows[k].out && !rows[k - 1]?.out && !tests.has(k)) extra++;
+    }
+    return { ...f, right, wrong, silent, extra };
   });
 }

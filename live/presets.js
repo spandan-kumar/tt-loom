@@ -49,6 +49,11 @@ const presets = {
     pins: { 0: 'TX+', 1: 'TX−' },
     hint: 'B produces an ARP request. A launches Manchester half-bits and computes the FCS. Zoom in to see the two-clock half-bits. Edit a byte in B and compare the tail.',
   },
+  sync: {
+    title: 'Echo · self-healing sync',
+    pins: { 0: 'Wire', 8: 'Sample', 1: 'Short', 2: 'Long' },
+    hint: 'Compare A0 with the internal sample (RX). Change the damage or receiver, then inspect the disturbed packet and its successor.',
+  },
   recover: {
     title: 'Echo · autonomous recovery',
     pins: { 0: 'Input', 1: 'Short', 2: 'Long' },
@@ -70,6 +75,7 @@ const presets = {
 };
 function presetSpec(key) {
   const p = presets[key];
+  if (key === 'sync') return { echo: syncStream('noise', 92) };
   if (key === 'recover') return { echo: recovery('restart', 88) };
   if (key === 'echo') return { echo: { ...teacher('slip'), command: 89 } };
   return {

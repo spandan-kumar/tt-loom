@@ -16,6 +16,8 @@ project:
     - "normalize.v"
     - "skew.v"
     - "recover.v"
+    - "repair.v"
+    - "framer.v"
 pinout:
   ui[0]: "Host data 0"
   ui[1]: "Host data 1"

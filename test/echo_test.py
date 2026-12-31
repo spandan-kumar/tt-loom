@@ -522,3 +522,84 @@ async def recover(d):
         await bus.cmd(0x7a)
         await bus.tick()
         assert int(d.uio_oe.value) == 0
+
+
+@cocotb.test()
+async def resync(d):
+    """One arm. Rescue a noisy packet, two erasures and a truncated frame."""
+    bus = Bus(d)
+    await bus.reset()
+    profile = dict(cuts=[1, 2, 3], rules=[
+        [1, 1, 5, 3], [0, 3, 7, 2], [0, 3, 4, 1], [0, 3, 4, 1],
+        [0, 2, 6, 4], [0, 2, 4, 3], [0, 3, 4, 1], [0, 3, 4, 1]])
+    for custom in (False, True):
+        d.uio_in.value = 0
+        if custom:
+            await bus.cmd(0x78)
+            assert await bus.cmd(0x5e) == 64
+            for c in commands(profile)[1:-1]:
+                await bus.cmd(c)
+            await bus.cmd(0x5e)
+        else:
+            await bus.cmd(0x5c)
+
+        sequence = ("train", "noisy", "erase_high", "clean", "erase_low",
+                    "clean", "partial", "bad_header", "rejoin")
+        for kind in sequence:
+            # Previous trailing low is 22. Later frames use exactly 160.
+            gap = 210 if kind == "train" else 138
+            release = 76 if kind == "bad_header" else 20
+            wave = [0]*gap + [1]*release + [0]*50 + [1]*55
+            if kind in ("train", "noisy", "rejoin"):
+                # Noise inside the gap and the second header high.
+                wave[64:67] = [1]*3
+                wave[-25:-23] = [0]*2
+            bits = [0, 1]*20
+            if kind == "partial":
+                bits = bits[:11]
+            starts, ends = [], []
+            for bit in bits:
+                wave += [0]*40
+                starts.append(len(wave))
+                wave += [1]*(60 if bit else 16)
+                ends.append(len(wave))
+            if kind == "noisy":
+                for i, pos in enumerate(starts):
+                    n = i % 3 + 1
+                    wave[pos-15:pos-15+n] = [1]*n
+                    wave[pos+7:pos+7+n] = [0]*n
+            if kind == "erase_high":
+                # Remove a short mark. The two lows now measure 96.
+                wave[starts[10]:ends[10]] = [0]*16
+            if kind == "erase_low":
+                # A fused 16 + 40 + 60 is too long for a 40-clock reference.
+                wave[ends[10]:starts[11]] = [1]*40
+            # The extra high tests the slot limit. A truncated packet has
+            # no trailer, so the long low interrupts the current frame.
+            wave += ([0]*40 + [1]*40 if kind != "partial" else []) + [0]*22
+            expected = [0]*len(wave)
+            state = 0
+            for i, (pos, bit) in enumerate(zip(ends, bits)):
+                if kind in ("train", "bad_header"):
+                    continue
+                if kind.startswith("erase") and (i in (10, 11) or (custom and i >= 10)):
+                    continue
+                if custom:
+                    state, mask, delay, width = profile["rules"][4*state+bit]
+                else:
+                    mask, delay, width = 1 << bit, 4, 3
+                at = pos + 4 + delay
+                expected[at:at+width] = [mask*2]*width
+            for i, value in enumerate(wave):
+                d.uio_in.value = value
+                await bus.tick()
+                assert int(d.uio_out.value) == expected[i], (custom,kind,i)
+                oe = int(d.uio_oe.value)
+                assert oe in (0, 6) and (oe or not expected[i])
+                if kind == "train":
+                    assert oe == 0
+        status = await bus.cmd(0)
+        assert status & 0x60 == 0x40
+        await bus.cmd(0x7a)
+        await bus.tick()
+        assert not int(d.uio_oe.value)

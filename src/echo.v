@@ -8,14 +8,14 @@ module loom_echo (
     output wire [3:0] out, oe,
     output wire [6:0] status
 );
-    reg pin_meta, pin_sync;
-    reg running, learning, framed, tracking, skew_mode, recovering, builtin_mode;
+    reg pin_meta, raw_sync;
+    reg running, learning, framed, tracking, skew_mode, recovering, healing, builtin_mode;
     reg [4:0] count;
     reg [129:0] image;
 
     always @(posedge clk) begin
-        if (!active || clear) {pin_meta,pin_sync} <= 0;
-        else {pin_meta,pin_sync} <= {source,pin_meta};
+        if (!active || clear) {pin_meta,raw_sync} <= 0;
+        else {pin_meta,raw_sync} <= {source,pin_meta};
     end
 
     // A complete load overwrites every image bit before execution.
@@ -25,7 +25,8 @@ module loom_echo (
             count <= 0;
             running <= preset;
             learning <= preset;
-            skew_mode <= preset && !chunk[5] && !chunk[2];
+            skew_mode <= preset && !chunk[5] && (!chunk[2] || !chunk[0]);
+            healing <= preset && !chunk[5] && chunk[2] && !chunk[0];
             tracking <= preset && !chunk[5];
             recovering <= preset && !chunk[5] && !chunk[0];
             framed <= preset && (chunk[0] || !chunk[5]);
@@ -38,7 +39,8 @@ module loom_echo (
             if ((arm || teach) && count == 22) begin
                 running <= 1;
                 learning <= teach;
-                skew_mode <= teach && !chunk[5] && !chunk[2];
+                skew_mode <= teach && !chunk[5] && (!chunk[2] || !chunk[0]);
+                healing <= teach && !chunk[5] && chunk[2] && !chunk[0];
                 tracking <= teach && !chunk[5];
                 recovering <= teach && !chunk[5] && !chunk[0];
                 framed <= teach && (chunk[0] || !chunk[5]);
@@ -74,12 +76,15 @@ module loom_echo (
     // In framed mode a long low starts a new packet. Exclude the
     // release and acknowledgment highs, then count exactly 40 data highs.
     reg [7:0] low_run;
-    reg [5:0] remaining;
-    wire wake = !pin_sync && low_run == 191;
-    wire fall = !pin_sync && width != 0;
-    wire data_slot = !framed || (remaining != 0 && remaining <= 40);
-
     wire clear_path = !active || clear || !running;
+    wire restored, wake, slot, damaged;
+    wire pin_sync = healing ? restored : raw_sync;
+    wire fall = !pin_sync && width != 0;
+    wire data_slot = !framed || slot;
+    repair filter(.clk(clk), .clear(clear_path || !healing), .pin(raw_sync), .clean(restored));
+    framer frame(.clk(clk), .clear(clear_path || !framed), .heal(healing),
+                 .level(pin_sync), .low_run(low_run), .width(width),
+                 .wake(wake), .slot(slot), .damaged(damaged));
 
     // Sample the reference exactly once. Bad cells still consume one slot,
     // but never change the fitted split or advance the response table.
@@ -103,12 +108,9 @@ module loom_echo (
         else if (width != (tracking ? 8'd181 : 8'd63)) width <= width + 1'b1;
         if (clear_path || !framed) begin
             low_run <= 0;
-            remaining <= 0;
         end else begin
             if (pin_sync) low_run <= 0;
             else if (!(&low_run)) low_run <= low_run + 1'b1;
-            if (wake) remaining <= 42;
-            else if (fall && remaining != 0) remaining <= remaining - 1'b1;
         end
     end
 
@@ -143,7 +145,8 @@ module loom_echo (
         else fixed_lock <= ready;
     end
     wire drive = running && (!learning || locked);
-    assign status = learning ? (locked ? {1'b1,learned_cut} : {6'd0,fault}) :
+    assign status = healing ? {locked,damaged,locked ? boundary : {4'd0,fault}} :
+                    learning ? (locked ? {1'b1,learned_cut} : {6'd0,fault}) :
                     {1'b1,running,count};
 
     // Half-open interval [lo, hi), described as two thermometers.
@@ -168,7 +171,8 @@ module loom_echo (
             ribbon1 <= 0;
         end else begin
             // F+2. pin_sync now contains the first low sample.
-            event_valid <= recovering ? certified : accepted;
+            // A table may have lost its state. Resume at the next header.
+            event_valid <= recovering ? (certified && (builtin_mode || !damaged)) : accepted;
             symbol <= learning ? {1'b0, measured > learned_cut} :
                       (measured <= cut0) ? 0 :
                       (measured <= cut1) ? 1 :

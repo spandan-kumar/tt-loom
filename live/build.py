@@ -201,6 +201,8 @@ def compile_js(j):
         "out": "uio_out",
         "lock": "echo.locked",
         "cut": "echo.learned_cut",
+        "sample": "echo.pin_sync",
+        "damage": "echo.damaged",
     }
     for lane in "ab":
         for k in ("pc", "fire", "running", "fault", "tx", "rx"):
