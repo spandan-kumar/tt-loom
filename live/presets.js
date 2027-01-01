@@ -49,6 +49,11 @@ const presets = {
     pins: { 0: 'TX+', 1: 'TX−' },
     hint: 'B produces an ARP request. A launches Manchester half-bits and computes the FCS. Zoom in to see the two-clock half-bits. Edit a byte in B and compare the tail.',
   },
+  query: {
+    title: 'Echo · teach one engine with the other',
+    pins: { 3: 'Probe', 0: 'Teacher', 1: 'Client', 2: 'Replica' },
+    hint: 'A asks B questions on A3 and measures the answers on A0. After training, the same client requests go to both engines. Look for matching pulses on A0 and A2.',
+  },
   consensus: {
     title: 'Echo · when to stay silent',
     pins: { 9: 'Intended', 0: 'Wire', 8: 'Sample', 1: 'Short', 2: 'Long' },
@@ -80,6 +85,7 @@ const presets = {
 };
 function presetSpec(key) {
   const p = presets[key];
+  if (key === 'query') return { query: { device: 'a', audit: false } };
   if (key === 'consensus') return { echo: syncStream('twins', 87) };
   if (key === 'sync') return { echo: syncStream('noise', 92) };
   if (key === 'recover') return { echo: recovery('restart', 88) };

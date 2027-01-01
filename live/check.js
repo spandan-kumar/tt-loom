@@ -81,6 +81,18 @@ if (!quick) {
         assert.equal(r.rows[t + 3].out, 0);
       }
   }
+  for (const [device, audit, status, misses] of [
+    ['a', false, 75, 0], ['b', false, 105, 0], ['a', true, 75, 0],
+    ['exception', false, 75, 1], ['exception', true, 3, 0], ['mute', false, 2, 0],
+  ]) {
+    const r = run({ query: { device, audit } }, log);
+    assert.equal(r.status, status, device);
+    assert.equal(r.tests.length, status >= 64 ? 8 : 0);
+    assert.equal(r.tests.filter(t => !t.match).length, misses);
+    if (device !== 'mute') assert.deepEqual(r.probes.slice(0, 4).map(x => x.width),
+      [1, 63, 32, device === 'b' ? 47 : 16]);
+    if (device === 'exception' && audit) assert.equal(r.probes.at(-1).width, 7);
+  }
   const trace = syncStream('twins', 87, 0).runs;
   for (let i = 1; i < 39; i++) assert.deepEqual(syncStream('twins', 87, i).runs, trace);
   for (const [fault, cmd, score] of [

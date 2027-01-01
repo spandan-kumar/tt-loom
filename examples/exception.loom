@@ -1,0 +1,23 @@
+# Same timing as teacher.loom at cut 11, except width 7 returns long.
+drive 1 0
+again: wait 5 1
+if 5 0 short
+if 5 0 short
+if 5 0 short
+if 5 0 short
+if 5 0 short
+if 5 0 short
+if 5 0 longer
+if 5 0 short
+if 5 0 short
+if 5 0 short
+if 5 0 short
+wait 5 0
+longer: nop @2
+drive 1 1 @4
+drive 1 0
+br always again
+short: nop @13
+drive 1 1 @7
+drive 1 0
+br always again

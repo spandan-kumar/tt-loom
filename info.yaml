@@ -19,6 +19,7 @@ project:
     - "repair.v"
     - "framer.v"
     - "consensus.v"
+    - "query.v"
 pinout:
   ui[0]: "Host data 0"
   ui[1]: "Host data 1"

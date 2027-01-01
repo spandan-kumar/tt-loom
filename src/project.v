@@ -18,7 +18,8 @@ module tt_um_spandan_loom (
     // 58/5a monitor subsequent frames and recover without the host.
     // 5c/5e add edge repair and qualified frame acquisition.
     // 56/57 require agreement under broad or learned timing limits.
-    wire preset = rst_n && ena && access && (payload[6:1] == 6'h2b || payload[6:1] == 6'h3e || payload[6:1] == 6'h2e || payload[6:1] == 6'h2c);
+    // 55 actively measures a teacher on A0 using A3, then clones it on A2.
+    wire preset = rst_n && ena && access && (payload == 7'h55 || payload[6:1] == 6'h2b || payload[6:1] == 6'h3e || payload[6:1] == 6'h2e || payload[6:1] == 6'h2c);
     wire teach = access && (payload[6:1] == 6'h3f || payload[6:1] == 6'h2f || payload[6:1] == 6'h2d);
     wire enter = preset || (access && (payload == 7'h78 || payload == 7'h7b));
     wire leave = access && payload == 7'h7a;
@@ -56,7 +57,7 @@ module tt_um_spandan_loom (
     loom_echo echo (
         .clk(clk), .active(active && echo_mode), .clear(enter || leave),
         .write(echo_write), .arm(arm), .preset(preset), .teach(teach), .chunk(payload[5:0]),
-        .source(loopback ? uio_out[4] : uio_in[0]),
+        .client(pins[1]), .source(loopback ? uio_out[4] : uio_in[0]),
         .out(echo_out), .oe(echo_oe), .status(echo_status)
     );
 

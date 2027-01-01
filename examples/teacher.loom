@@ -1,0 +1,15 @@
+# B1 request, B0 response. Wire A3 to B1 for training and B0 to A0.
+# WAIT times out after 11 unsuccessful samples. A match wins a tie.
+cfg limit_lo 11
+drive 1 0
+again: wait 5 1
+wait 5 0 longer
+nop @13
+drive 1 1 @7
+drive 1 0
+br always again
+longer: wait 5 0
+nop @2
+drive 1 1 @4
+drive 1 0
+br always again

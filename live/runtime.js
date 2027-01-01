@@ -23,10 +23,10 @@ function bench(log) {
   }
   for (let i = 0; i < 6; i++) tick(0, 0);
   for (let i = 0; i < 5; i++) tick();
-  function cmd(v) {
+  function cmd(v, input = 0) {
     ui = ((ui & 128) ^ 128) | v;
     for (let i = 0; i < 10; i++) {
-      const r = tick();
+      const r = tick(input);
       if (!((r.uo ^ ui) & 128)) return r.uo & 127;
     }
     throw Error('Missing host acknowledgement');
@@ -57,6 +57,7 @@ function run(spec, log) {
   const hw = bench(log),
     rows = [],
     images = [];
+  if (spec.query) return questionPeer(hw, rows, spec.query);
   if (spec.echo) {
     hw.cmd(spec.echo.command);
     for (const [n, value] of spec.echo.runs) for (let j = 0; j < n; j++) rows.push(hw.tick(value));
@@ -236,4 +237,54 @@ function syncGrades(plan, rows) {
     }
     return { ...f, right, wrong, silent, extra };
   });
+}
+
+// Both sides execute in the same flattened RTL. Only pad wiring and
+// the held-out client stream live in JS. A sees neither program nor cut.
+function questionPeer(hw, rows, query) {
+  const { device, audit } = query;
+  const image = assemble(device === 'exception' ? examples.exception :
+    examples.teacher.replace('limit_lo 11', 'limit_lo ' + (device === 'b' ? 41 : 11)));
+  hw.load(image, [], 1);
+  hw.cmd(82);
+  hw.cmd(85, audit ? 2 : 0);
+  let prev = 0;
+  const probes = [], tests = [];
+  function tick(input) {
+    const r = hw.tick(input | (device === 'mute' ? 0 : (prev >> 4) & 1));
+    prev = r.out;
+    rows.push(r);
+    return r;
+  }
+  let start = -1, locked = false;
+  for (let i = 0; i < 11000; i++) {
+    const r = tick((prev & 8) << 2);
+    if (r.out & 8) {
+      if (start < 0) start = i;
+    } else if (start >= 0) {
+      probes.push({ start, width: i - start });
+      start = -1;
+    }
+    if ((r.oe & 15) !== 8) {
+      locked = !!(r.oe & 4);
+      break;
+    }
+    if (i === 10999) throw Error('Training timed out');
+  }
+  const cost = rows.length;
+  for (let i = 0; i < 16; i++) tick(0);
+  if (locked) {
+    for (const n of [7, 11, 12, 32, 41, 42, 1, 63]) {
+      const start = rows.length;
+      let good = true, seen = false;
+      for (let i = 0; i < n + 40; i++) {
+        const r = tick(i < n ? 34 : 0);
+        if ((r.input & 1) !== ((r.out >> 2) & 1)) good = false;
+        if (r.input & 1) seen = true;
+      }
+      tests.push({ start, width: n, match: good && seen });
+    }
+  }
+  const status = hw.cmd(0);
+  return { rows, images: [[], image], results: [[], []], status, probes, cost, tests, locked };
 }

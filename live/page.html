@@ -67,9 +67,11 @@ article .row{border-top:1px solid #dae1da;padding:10px 14px;justify-content:spac
 article input{width:150px;max-width:100%;height:32px}
 .result{font:600 13px var(--mono);color:var(--green)}
 [hidden]{display:none!important}
-#syncFrames,#frames{display:flex;flex-wrap:wrap;gap:8px}
-#syncFrames button[aria-pressed=true],#frames button[aria-pressed=true]{background:#07664c;color:white}
-#syncInfo,#echoInfo,#recoveryInfo{padding:16px 18px;background:white;border:1px solid var(--edge);border-radius:8px;line-height:1.7}
+#probeList,#syncFrames,#frames{display:flex;flex-wrap:wrap;gap:8px}
+#probeList button.miss{border-color:#ba563d;color:#a3331c}
+#probeList button.miss[aria-pressed=true]{background:#a3331c;color:white}
+#probeList button[aria-pressed=true],#syncFrames button[aria-pressed=true],#frames button[aria-pressed=true]{background:#07664c;color:white}
+#probeInfo,#syncInfo,#echoInfo,#recoveryInfo{padding:16px 18px;background:white;border:1px solid var(--edge);border-radius:8px;line-height:1.7}
 details{margin:16px 0;border:1px solid var(--edge);border-radius:8px;padding:12px 16px;color:#394d4e}
 summary{cursor:pointer}
 details p{max-width:850px;font-size:14px}
@@ -79,8 +81,8 @@ footer{justify-content:space-between;color:#61706e;font-size:12px}
 <main>
 <header>
 <div class="brand"><svg viewBox="0 0 36 32" fill="none" stroke="currentColor" stroke-width="3.3" stroke-linejoin="round" aria-hidden="true"><path d="M0 11h7V3h9v8h20M0 21h20v8h9v-8h7M7 11v10m22-10v10"/></svg>Loom<span>Protocol workbench</span></div>
-<nav><a href="https://github.com/spandan-kumar/tt-loom/blob/competition/echo-sync/docs/isa.md" target="_blank" rel="noopener">Instruction set ↗</a>
-<a href="https://github.com/spandan-kumar/tt-loom/tree/competition/echo-sync" target="_blank" rel="noopener">Source ↗</a></nav>
+<nav><a href="https://github.com/spandan-kumar/tt-loom/blob/competition/echo-query/docs/isa.md" target="_blank" rel="noopener">Instruction set ↗</a>
+<a href="https://github.com/spandan-kumar/tt-loom/tree/competition/echo-query" target="_blank" rel="noopener">Source ↗</a></nav>
 </header>
 <div class="title"><select id="mode" aria-label="Experiment"></select>
 <div class="right"><button id="reset">Reset example</button><button id="run" title="Ctrl or Command + Enter">Run</button></div></div>
@@ -103,8 +105,11 @@ footer{justify-content:space-between;color:#61706e;font-size:12px}
 <label class="sync" hidden>Damage<select id="damage"><option value="noise">80 noise bursts</option><option value="mark">Missing mark</option><option value="gap">Missing gap</option><option value="truncate">Truncated packet</option><option value="alias">Hidden mark loss</option><option value="twins">39 possible messages</option><option value="fast">Limit · faster sender</option></select></label>
 <label id="gapChoice" hidden>Erased gap after<select id="erased"></select></label>
 <label class="sync" hidden>Receiver<select id="receiver"><option value="92">5C · Repair</option><option value="87">57 · Learned limits</option><option value="86">56 · Broad limits</option><option value="88">58 · Unfiltered</option></select></label>
+<label class="query" hidden>Teacher on engine B<select id="peer"><option value="a">A · boundary 11</option><option value="b">B · boundary 41</option><option value="exception">Exception at 7</option><option value="mute">Disconnected</option></select></label>
+<label class="query" hidden>Verification<select id="depth"><option value="fast">Fast search</option><option value="all">Search + full scan</option></select></label>
 <span id="status" role="status"></span>
 </div>
+<div id="probeInfo" class="query" hidden><div id="probeList"></div><p id="probeNote"></p></div>
 <div id="syncInfo" class="sync" hidden><div id="syncFrames"></div><p id="syncVerdict"></p></div>
 <div id="recoveryInfo" class="recovery" hidden><div id="frames"></div><p id="verdict"></p></div>
 <div class="editors standard"></div><div id="echoInfo" class="echo" hidden></div>
@@ -113,7 +118,7 @@ footer{justify-content:space-between;color:#61706e;font-size:12px}
 <p>Click the trace or use the arrow keys on the slider. The cursor shows the instructions issued on that clock. A dash means no instruction issued. The green gutter marks the source line. The queue accepts up to eight hex bytes per engine. Results are drained after the capture, with A stopped first and B four clocks later.</p>
 <p><code>drive 1 1 @8</code> drives the first local pin high for eight clocks. <code>drive 1 0 @8</code> takes it low. A label and <code>br always label</code> repeat a sequence. A blank editor leaves that engine idle. Use Ctrl or Command + Enter to run. BIN exports three bytes per instruction, most significant byte first.</p>
 <p>The model uses two logic levels, zero-initialized storage and ideal pad readback. Real chips require reset. The clock rate labels convert ticks to time. Electrical behavior, pad delay and timing closure are outside this simulation.</p></details>
-<footer><span>Generated from Loom RTL · IHP CMOS5L · 8 × 4 tiles</span><a href="https://github.com/spandan-kumar/tt-loom/actions/workflows/gds.yaml?query=branch%3Acompetition%2Fecho-sync">Physical build ↗</a></footer>
+<footer><span>Generated from Loom RTL · IHP CMOS5L · 8 × 4 tiles</span><a href="https://github.com/spandan-kumar/tt-loom/actions/workflows/gds.yaml?query=branch%3Acompetition%2Fecho-query">Physical build ↗</a></footer>
 </main>
 <script>
 'use strict';

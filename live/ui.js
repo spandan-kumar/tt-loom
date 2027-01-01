@@ -164,7 +164,8 @@ function cursor(n, center = false) {
   slider.value = at;
   const row = sim.rows[at];
   let msg = 'CLK ' + at + '  ·  ';
-  if (syncView(mode.value)) msg += row.damage ? 'Damage flagged' : row.lock ? 'In service' : 'Listening';
+  if (mode.value === 'query') msg += at < sim.cost ? 'Asking the teacher' : sim.locked ? 'Serving requests' : 'Rejected';
+  else if (syncView(mode.value)) msg += row.damage ? 'Damage flagged' : row.lock ? 'In service' : 'Listening';
   else if (mode.value === 'recover') msg += row.lock ? 'In service · short through ' + row.cut : 'Listening';
   else if (mode.value === 'echo') msg += row.lock ? 'Locked at ' + row.cut : 'Training';
   else
@@ -229,6 +230,55 @@ function clearTrace() {
       ?.classList.remove('active');
   }
 }
+function showQuery() {
+  const { probes, cost, tests, locked, status } = sim;
+  const missed = tests.filter(t => !t.match).length;
+  const text = locked ? 'Cut ' + (status & 63) + ' · ' + (tests.length - missed) + '/' + tests.length + ' matched'
+                      : 'Rejected · replica released';
+  message(probes.length + (probes.length === 1 ? ' probe · ' : ' probes · ') + text, missed > 0 || !locked);
+  const box = $('probeList');
+  box.replaceChildren();
+  const choose = (b, start, duration, caption) => {
+    for (const el of box.children) el.setAttribute('aria-pressed', String(el === b));
+    span = Math.min(sim.rows.length, duration);
+    cursor(start, true);
+    $('probeNote').textContent = caption;
+  };
+  function add(title, start, duration, caption) {
+    const b = document.createElement('button');
+    b.textContent = title;
+    b.onclick = () => choose(b, start, duration, caption);
+    box.append(b);
+    return b;
+  }
+  const fast = probes.slice(0, 10);
+  const endpoint = probes[probes.length - 1];
+  const first = add('Search', Math.floor((fast[fast.length - 1].start + 70) / 2),
+    fast[fast.length - 1].start + 125,
+    'Widths tried in order · ' + fast.map(p => p.width).join(' → ') +
+    '. The first two questions establish the response shapes. Later questions narrow the boundary.');
+  if (probes.length > 10)
+    add('Audit', endpoint.start, 360, 'Each width is checked against the frozen model. Last width tested · ' + endpoint.width + '.');
+  let selected = first;
+  if (locked) {
+    selected = add('Compare', cost + 114, 232,
+      'Training took ' + cost + ' clocks. The teacher and replica now receive identical requests. ' +
+      (missed ? 'Width 7 escaped the search. Run the full scan to catch it.' : 'All eight responses agree clock by clock.'));
+    for (const test of tests) {
+      const b = add((test.match ? '' : '× ') + test.width, test.start + test.width, 116,
+        'Request width · ' + test.width + ' clocks. ' + (test.match ? 'Every output clock matches.' : 'The replica guessed wrong. The full scan tests this width before enabling it.'));
+      if (!test.match) {
+        b.className = 'miss';
+        selected = b;
+      }
+    }
+  } else {
+    selected = add('Rejection', endpoint.start + endpoint.width + 16, 154,
+      probes.length === 1 ? 'No reply arrived by the deadline. Echo released both outputs.'
+        : 'The teacher broke the learned rule at width ' + endpoint.width + '. Echo released both outputs.');
+  }
+  selected.click();
+}
 function execute() {
   if (busy) return;
   clearTrace();
@@ -240,7 +290,8 @@ function execute() {
       const key = mode.value,
         spec = snapshot();
       $('gapChoice').hidden = !syncView(key) || $('damage').value !== 'twins';
-      if (syncView(key)) spec.echo = syncStream($('damage').value, +$('receiver').value, +$('erased').value);
+      if (key === 'query') spec.query = { device: $('peer').value, audit: $('depth').value === 'all' };
+      else if (syncView(key)) spec.echo = syncStream($('damage').value, +$('receiver').value, +$('erased').value);
       else if (key === 'recover') spec.echo = recovery($('scenario').value, +$('policy').value);
       else if (key === 'echo') spec.echo = { ...teacher($('teacher').value), command: +$('counter').value };
       else spec.input = bytes(spec.external, 1)[0] ?? 0;
@@ -252,7 +303,10 @@ function execute() {
       span = sim.rows.length;
       slider.max = span - 1;
       for (const id of ['csv', 'prev', 'next', 'fit', 'plus', 'minus']) $(id).disabled = false;
-      if (syncView(key)) {
+      if (key === 'query') {
+        channels = [3, 0, 1, 2];
+        showQuery();
+      } else if (syncView(key)) {
         channels = [0, 8, 1, 2];
         if (key === 'consensus') {
           channels.unshift(9);
@@ -383,9 +437,10 @@ function execute() {
 }
 let current;
 function select(reset = false) {
-  if (current && !['echo', 'recover', 'sync', 'consensus'].includes(current) && !reset) drafts.set(current, snapshot());
+  if (current && !['echo', 'recover', 'sync', 'consensus', 'query'].includes(current) && !reset) drafts.set(current, snapshot());
   current = mode.value;
-  const echo = current === 'echo',
+  const querying = current === 'query',
+    echo = current === 'echo',
     recoveryMode = current === 'recover',
     syncMode = syncView(current);
   $('gapChoice').hidden = true;
@@ -394,20 +449,23 @@ function select(reset = false) {
     $('receiver').value = current === 'sync' ? '92' : '87';
     $('erased').value = '10';
   }
+  document.querySelectorAll('.query').forEach((el) => (el.hidden = !querying));
   document.querySelectorAll('.sync').forEach((el) => (el.hidden = !syncMode));
   document.querySelectorAll('.recovery').forEach((el) => (el.hidden = !recoveryMode));
-  document.querySelectorAll('.standard').forEach((el) => (el.hidden = echo || recoveryMode || syncMode));
+  document.querySelectorAll('.standard').forEach((el) => (el.hidden = querying || echo || recoveryMode || syncMode));
   document.querySelectorAll('.echo').forEach((el) => (el.hidden = !echo));
   $('hint').textContent = presets[current].hint;
   if (reset) {
     drafts.delete(current);
+    $('peer').value = 'a';
+    $('depth').value = 'fast';
     $('teacher').value = 'slip';
     $('counter').value = '89';
     $('scenario').value = 'restart';
     $('policy').value = '88';
 
   }
-  if (!echo && !recoveryMode && !syncMode) {
+  if (!querying && !echo && !recoveryMode && !syncMode) {
     const spec = drafts.get(current) || presetSpec(current);
     for (const i of lanes) {
       $('src' + i).value = spec.src[i];
@@ -424,7 +482,9 @@ function select(reset = false) {
   }
 }
 mode.onchange = () => select();
-$('erased').onchange =
+$('peer').onchange =
+  $('depth').onchange =
+  $('erased').onchange =
   $('damage').onchange =
   $('receiver').onchange =
   $('scenario').onchange =
