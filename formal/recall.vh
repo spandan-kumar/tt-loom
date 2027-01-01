@@ -1,12 +1,12 @@
     (* keep *) wire reset_ok = phase == LIVE && runs == 0 && !bad && !append_count;
     (* keep *) wire spent = phase == RESTORED || phase >= COOL;
     (* keep *) wire retry = phase == COOL || phase == TRAIN || phase == PLAY || phase == DRAIN;
-    (* keep *) wire unsafe_exit = retry && (phase != DRAIN || timer != 1 || client || alarm);
+    (* keep *) wire unsafe_exit = retry && (more || phase != DRAIN || timer != 1 || client || alarm);
     (* keep *) wire seeing_fault = (phase == TRAIN || phase == PLAY || phase == DRAIN) && alarm;
     (* keep *) wire busy = retry && client;
     (* keep *) wire repeated = phase == RESTORED && alarm;
     (* keep *) wire unrecorded = phase == LIVE && alarm && (runs == 0 || bad);
-    (* keep *) wire complete = phase == DRAIN && timer == 1 && !client && !alarm;
+    (* keep *) wire complete = !more && phase == DRAIN && timer == 1 && !client && !alarm;
     (* keep *) wire restored = phase == RESTORED;
     (* keep *) wire next_live = phase == LIVE;
     (* keep *) wire corrupt = record && overflow;

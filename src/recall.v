@@ -3,17 +3,34 @@
 // A single retry. Use ten (width, repetitions) pairs in the offline
 // program image. The original shift path appends one six-bit chunk.
 module recall(
-    input wire clk, clear, ready, alarm, failed, client,
+    input wire clk, clear, ready, alarm, failed, client, sweep,
     input wire start, accept, high,
     input wire [5:0] width, newest, copies, oldest, times,
     input wire [8:0] low,
     output wire shift, increment, restart, external, private_high, stop,
     output wire [5:0] data,
-    output reg [3:0] phase
+    output reg [3:0] phase, passes
 );
     localparam LIVE=0, RESTORED=1, COOL=8, TRAIN=9, PLAY=10, DRAIN=11,
                REJECT=12, LOST=13, RELAPSE=14, BUSY=15;
-    reg [3:0] runs;
+    reg [3:0] runs, saved_runs;
+    // Count the elapsed clocks from the first high, modulo 2*3*5*7.
+    // A repeat may start on this edge if elapsed+1 is coprime to 210.
+    // A fixed stride with that property visits all phases for periods 2..8.
+    reg [7:0] elapsed;
+    wire [7:0] advance = elapsed == 209 ? 8'd0 : elapsed + 1'b1;
+    reg aligned;
+    always @* begin
+        case (elapsed)
+            0,10,12,16,18,22,28,30,36,40,42,46,
+            52,58,60,66,70,72,78,82,88,96,100,102,
+            106,108,112,120,126,130,136,138,142,148,150,156,
+            162,166,168,172,178,180,186,190,192,196,198,208: aligned = 1;
+            default: aligned = 0;
+        endcase
+    end
+    wire more = sweep && passes < 7;
+    wire rotate = sweep && (phase == PLAY || phase == DRAIN);
     reg [4:0] padding;
     reg [7:0] timer;
     reg [5:0] remaining;
@@ -23,9 +40,10 @@ module recall(
     wire overflow = same ? copies == 63 : runs == 10;
     wire append_width = record && !same && !overflow;
     assign increment = record && same && !overflow;
-    assign shift = append_width || append_count || (phase == COOL && padding != 0) ||
+    assign shift = (sweep && phase == DRAIN && padding != 0) ||
+                   append_width || append_count || (phase == COOL && padding != 0) ||
                    (phase == PLAY && remaining == 0 && timer >= 73);
-    assign data = append_width ? width : append_count ? 6'd1 : 0;
+    assign data = rotate ? oldest : append_width ? width : append_count ? 6'd1 : 0;
     assign restart = phase == COOL;
     assign external = phase == LIVE || phase == RESTORED;
     assign private_high = phase == PLAY && sending;
@@ -34,6 +52,9 @@ module recall(
     always @(posedge clk) begin
         if (clear) begin
             phase <= LIVE;
+            elapsed <= 0;
+            passes <= 0;
+            saved_runs <= 0;
             sending <= 0;
             bad <= 0;
             runs <= 0;
@@ -60,6 +81,7 @@ module recall(
                             phase <= LOST;
                         else begin
                             phase <= COOL;
+                            saved_runs <= runs;
                             timer <= 196;
                             padding <= 5'd20 - {runs,1'b0};
                         end
@@ -77,12 +99,18 @@ module recall(
                     else if (alarm || failed) phase <= REJECT;
                     else if (ready) begin
                         phase <= PLAY;
+                        padding <= 20;
+                        elapsed <= 0;
                         sending <= 1;
                         timer <= {2'b0,oldest};
                         remaining <= times;
                     end
                 end
                 PLAY: begin
+                    elapsed <= advance;
+                    // Rotate one pair per consumed run. Finish the
+                    // 20-chunk revolution during the idle drain.
+                    if (shift) padding <= padding - 1'b1;
                     if (client) phase <= BUSY;
                     else if (alarm) phase <= REJECT;
                     else if (timer != 1) timer <= timer - 1'b1;
@@ -104,9 +132,22 @@ module recall(
                     end
                 end
                 DRAIN: begin
+                    elapsed <= advance;
+                    if (padding != 0) padding <= padding - 1'b1;
+                    if (timer == 1 && (!more || aligned) && !client && !alarm)
+                        passes <= passes + 1'b1;
                     if (client) phase <= BUSY;
                     else if (alarm) phase <= REJECT;
-                    else if (timer == 1) phase <= RESTORED;
+                    else if (timer == 1 && more && !aligned) timer <= 1;
+                    else if (timer == 1 && more) begin
+                        phase <= PLAY;
+                        sending <= 1;
+                        runs <= saved_runs;
+                        timer <= {2'b0,oldest};
+                        remaining <= times;
+                        padding <= 20;
+                        elapsed <= 0;
+                    end else if (timer == 1) phase <= RESTORED;
                     else timer <= timer - 1'b1;
                 end
                 default: phase <= phase;

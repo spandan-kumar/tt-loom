@@ -88,6 +88,8 @@ Hold ui_in zero during reset. Keep reset asserted for multiple rising edges with
 | 35 / 36 | Synchronized pins low/high nibble |
 | 37 | Bits 6..0 are incoming link empty, outgoing link full, outgoing link empty, result full, host input empty, stalled, current PC valid |
 
+Send 7B, 08, 55 to [check eight replay phases](trials.md) after one full retraining. Read 04 for the number of complete trials (0–8), 03 for recovery phase and 00 bit 6 for service. Keep A1 low during recovery. The teacher must tolerate repeated requests.
+
 Send 7B, 01, 55 to enable [one automatic recovery attempt](recall.md). During recovery the client must remain idle. Read 03 for phase and use 00 bit 6 for service authorization.
 
 For [adaptive tests and continuous verification](vigil.md), send 7B then 55 with no intervening writes. Keep the teacher connected. A3 forwards requests in service. Read 00 for status, 01 for bank flags after lock and 02 for the saturating request count. Stop codes 4, 5 and 6 indicate a missing high, unexpected high or activity during the reset guard. Re-arm explicitly.

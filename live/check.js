@@ -43,6 +43,15 @@ for (const key of Object.keys(presets)) {
   const spec = presetSpec(key);
   const r = run(spec, log);
   results[key] = r.results;
+  if (key === 'trials') {
+    assert.equal(r.passed, 7);
+    assert.equal(r.phase, 12);
+    assert.equal(r.status, 12);
+    assert.equal(r.trials.length, 8);
+    assert(r.rows.slice(r.stop).every(x => !(x.oe & 4) && !(x.out & 4)));
+    for (let period = 2; period <= 8; period++)
+      assert.equal(new Set(r.trials.map(x => x.start % period)).size, period);
+  }
   if (key === 'recall') checkTrial(r, true);
   if (key === 'vigil') {
     assert.equal(r.count, 4);

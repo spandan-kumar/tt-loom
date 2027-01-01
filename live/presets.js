@@ -49,6 +49,11 @@ const presets = {
     pins: { 0: 'TX+', 1: 'TX−' },
     hint: 'B produces an ARP request. A launches Manchester half-bits and computes the FCS. Zoom in to see the two-clock half-bits. Edit a byte in B and compare the tail.',
   },
+  trials: {
+    title: 'Echo · catch an intermittent fault',
+    pins: { 1: 'Client', 3: 'Teacher in', 0: 'Reply', 2: 'Replica', 8: 'Enabled' },
+    hint: 'Seven clean trials can hide a bad replacement. Compare the same peripheral after a single replay and eight differently timed replays. The yellow line shows when the client can see a reply.',
+  },
   recall: {
     title: 'Echo · relearn after a fault',
     pins: { 1: 'Client', 3: 'Teacher in', 0: 'Reply', 2: 'Replica', 8: 'Enabled' },
@@ -100,6 +105,7 @@ const presets = {
 };
 function presetSpec(key) {
   const p = presets[key];
+  if (key === 'trials') return { recall: 'phase8' };
   if (key === 'recall') return { recall: 'move' };
   if (key === 'vigil') return { query: { history: true, vigil: true, device: 'banks_exception', audit: false } };
   if (key === 'history') return { query: { history: true, device: 'banks', audit: false } };

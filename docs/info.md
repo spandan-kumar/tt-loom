@@ -6,6 +6,8 @@ A launch sets four pin levels and enables on the same clock. It can apply an XOR
 
 The repository includes the assembler, a Python host, example programs and a waveform viewer. Open demo/live.html offline to edit programs, inspect pin timing and export binaries. Try rails_a and rails_b together to exchange a byte using per-bit acknowledgements, or spi_pair and spi_target to exchange bytes in both directions. The programming manual is in docs/isa.md.
 
+For eight private replays after one automatic retraining, send 7B, 08, 55 hex. Read 04 for completed trials from 0 to 8. The gaps between trials vary from 196 to 205 clocks to cover every phase of free-running periods of two through eight clocks. Wait for 00 bit 6 before resuming requests. See docs/trials.md.
+
 For one automatic recovery attempt, send 7B, 01, 55 hex. This variant of the connected monitor below records a request sequence and retries with a full scan. Keep A1 low until 00 bit 6 indicates service. During the private trial A3 repeats the saved requests and A2 stays disabled. Read 03 for the recovery phase. Use only a teacher that tolerates repeated requests. See docs/recall.md for the recording limits.
 
 Send 7B then 55 hex with no intervening writes for adaptive verification. Keep the same teacher connected after lock. A3 forwards client pulses from A1 and the chip compares the teacher on A0 with the replica on A2. Use 74 idle clocks between requests or at least 196 for reset. After a mismatch the chip releases A2 and A3, four clocks after the divergent replica sample. An incorrect pulse can escape. Read 00 for status and 02 for the request count. Codes 4, 5 and 6 on 00 mean missing high, unexpected high or activity during the quiet guard. See docs/vigil.md.

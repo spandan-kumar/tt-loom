@@ -123,13 +123,15 @@ def compile_js(j):
         if t in ("$and", "$or", "$xor"):
             op = {"$and": "&", "$or": "|", "$xor": "^"}[t]
             return part("A") + op + part("B")
+        # A decoded case can combine more than 32 equality results.
+        # Reduce chunks individually before JS can truncate the high bits.
+        if t in ("$reduce_bool", "$reduce_or"):
+            return "!!(" + "|".join(expr(bits) for _, bits in chunks(w["A"])) + ")"
         a = val("A")
         if t == "$not":
             return "~" + a
         if t == "$logic_not":
             return "!" + a
-        if t in ("$reduce_bool", "$reduce_or"):
-            return "!!" + a
         if t == "$reduce_and":
             return f'({a}>>>0)==={MASK(len(w["A"]))}'
         if t == "$reduce_xor":

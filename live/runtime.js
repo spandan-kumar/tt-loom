@@ -311,12 +311,14 @@ function questionPeer(hw, rows, query) {
 // External teacher on A3/A0. Its only observations are pad levels. The
 // host arms once and reads the verdict after the private trial is over.
 function recoveryTrial(hw, rows, scenario) {
+  const trials = ['phase8', 'single', 'steady'].includes(scenario);
   const counter = scenario === 'counter';
-  const word = counter ? Array(39).fill(1) : [1, 1, 63, 7, 7, 12];
+  const word = trials ? [1, 1, 63, 7, 7, 11] : counter ? Array(39).fill(1) : [1, 1, 63, 7, 7, 12];
   const words = [], replies = new Set();
   let cut = 11, high = 0, last = -300, prev = 0;
+  let badPhase = -1, drift = 0;
   hw.cmd(123);
-  hw.cmd(1);
+  hw.cmd(trials && scenario !== 'single' ? 8 : 1);
   hw.cmd(85);
   function tick(client = false) {
     const t = rows.length;
@@ -326,8 +328,15 @@ function recoveryTrial(hw, rows, scenario) {
     } else if (high) {
       const current = words.at(-1);
       current.widths.push(high);
-      const delay = high <= cut ? 8 : 12;
-      const skip = counter && current.widths.length % 39 === 0;
+      const match = trials && current.widths.length === word.length &&
+        current.widths.every((width, i) => word[i] === width);
+      if (match && badPhase < 0) {
+        badPhase = t % 8;
+        if (scenario === 'steady') drift = 2;
+      }
+      const delay = trials ? (high <= 11 ? 11 : 12) + drift : high <= cut ? 8 : 12;
+      const skip = (counter && current.widths.length % 39 === 0) ||
+        (match && scenario !== 'steady' && t % 8 === badPhase);
       for (let k = skip ? 1 : 0; k < 5; k++) replies.add(t + delay + k);
       high = 0;
       last = t;
@@ -345,7 +354,7 @@ function recoveryTrial(hw, rows, scenario) {
   if (rows[cost].oe !== 12) throw Error('Initial training rejected');
   let stop = -1;
   for (const [k, n] of word.entries()) {
-    if (!counter && k === word.length - 1) cut = 23;
+    if (!counter && !trials && k === word.length - 1) cut = 23;
     for (let i = 0; i < n + 74; i++)
       if (tick(i < n) === 0 && stop < 0) stop = rows.length - 1;
   }
@@ -354,6 +363,25 @@ function recoveryTrial(hw, rows, scenario) {
   const finish = waitWhile(8);
   const restored = rows[finish].oe === 12;
   const trial = words.at(-1);
+  if (trials) {
+    const runs = words.filter(w => w.start > retry && w.widths.length === word.length &&
+      w.widths.every((width, i) => width === word[i]));
+    let relapse = -1;
+    if (scenario === 'single' && restored) {
+      // Replay the same live input on its original failing phase.
+      while ((rows.length + 2 + 460) % 8 !== badPhase) tick();
+      for (const n of word)
+        for (let i = 0; i < n + 74; i++)
+          if (tick(i < n) === 0 && relapse < 0) relapse = rows.length - 1;
+    } else {
+      for (let i = 0; i < 140; i++) tick(i >= 30 && i < 41);
+    }
+    const status = hw.cmd(0), phase = hw.cmd(3);
+    const passed = scenario === 'single' ? Number(restored) : hw.cmd(4);
+    return { rows, images: [[], []], results: [[], []], vigil: true, recall: true,
+      word, cost, stop, trial: runs[0], retry, finish, restored, status, phase, passed,
+      trials: runs, scenario, relapse };
+  }
   const requests = [12, 23, 24];
   for (const n of requests)
     for (let i = 0; i < n + 74; i++) tick(i < n);
