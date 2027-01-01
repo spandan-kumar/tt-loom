@@ -3,13 +3,14 @@
 // A single retry. Use ten (width, repetitions) pairs in the offline
 // program image. The original shift path appends one six-bit chunk.
 module recall(
-    input wire clk, clear, ready, alarm, failed, client, sweep,
+    input wire clk, clear, ready, alarm, failed, client, sweep, diagnose, mismatch,
     input wire start, accept, high,
     input wire [5:0] width, newest, copies, oldest, times,
     input wire [8:0] low,
     output wire shift, increment, restart, external, private_high, stop,
     output wire [5:0] data,
-    output reg [3:0] phase, passes
+    output reg [3:0] phase, passes,
+    output wire [4:0] period
 );
     localparam LIVE=0, RESTORED=1, COOL=8, TRAIN=9, PLAY=10, DRAIN=11,
                REJECT=12, LOST=13, RELAPSE=14, BUSY=15;
@@ -29,10 +30,33 @@ module recall(
             default: aligned = 0;
         endcase
     end
-    wire more = sweep && passes < 7;
+    // Diagnosis adds the two remaining primes through 16. All clocks
+    // between successive starts count, including the final idle clock.
+    reg [7:0] timer;
+    reg [3:0] mod11, mod13;
+    wire slot = aligned && (!diagnose || (mod11 != 10 && mod13 != 12));
+    localparam SEARCH=0, MEASURE=1, SHIFT=2, RETURN=3;
+    reg [1:0] stage;
+    reg dirty, identified, extending;
+    reg [3:0] span;  // candidate period minus one
+    wire hit = dirty || mismatch;
+    wire last = passes == span;
+    wire exhausted = passes == 15;
+    // A failure makes the attempt ineligible for restoration forever.
+    // In SHIFT delay the predicted third hit one clock. Then add p-1
+    // to the next interval to return to the original phase.
+    wire finish = stage == SEARCH ? exhausted && !hit :
+                  stage == MEASURE ? (hit ? passes == 0 : exhausted) :
+                  stage == SHIFT ? hit : hit || last;
+    wire more = diagnose ? !finish : sweep && passes < 7;
+    wire challenge = diagnose && stage == SHIFT &&
+                     (passes + 1'b1 == span || last);
+    wire pause = more && !(diagnose && extending) && (!slot || challenge);
+    wire boundary = phase == DRAIN && timer == 1 && !pause && !client && !alarm;
+    assign period = identified ? {1'b0,span} + 5'd1 : 5'd0;
+
     wire rotate = sweep && (phase == PLAY || phase == DRAIN);
     reg [4:0] padding;
-    reg [7:0] timer;
     reg [5:0] remaining;
     reg bad, append_count, sending;
     wire record = phase == LIVE && ready && !bad && accept;
@@ -48,6 +72,37 @@ module recall(
     assign external = phase == LIVE || phase == RESTORED;
     assign private_high = phase == PLAY && sending;
     assign stop = phase >= REJECT;
+
+    always @(posedge clk) begin
+        if (clear || phase == TRAIN) begin
+            mod11 <= 0;
+            mod13 <= 0;
+            dirty <= 0;
+            stage <= SEARCH;
+            span <= 0;
+            identified <= 0;
+            extending <= 0;
+        end else if (diagnose && (phase == PLAY || phase == DRAIN)) begin
+            mod11 <= mod11 == 10 ? 0 : mod11 + 1'b1;
+            mod13 <= mod13 == 12 ? 0 : mod13 + 1'b1;
+            if (mismatch) dirty <= 1;
+            if (phase == DRAIN && timer == 1 && slot && challenge && more)
+                extending <= 1;
+            if (boundary) begin
+                dirty <= 0;
+                extending <= 0;
+                mod11 <= 0;
+                mod13 <= 0;
+                if (stage == SEARCH && hit) stage <= MEASURE;
+                if (stage == MEASURE && hit && !finish) begin
+                    span <= passes;
+                    stage <= SHIFT;
+                end
+                if (stage == SHIFT && last && !hit) stage <= RETURN;
+                if (stage == RETURN && last && hit) identified <= 1;
+            end
+        end
+    end
 
     always @(posedge clk) begin
         if (clear) begin
@@ -134,11 +189,14 @@ module recall(
                 DRAIN: begin
                     elapsed <= advance;
                     if (padding != 0) padding <= padding - 1'b1;
-                    if (timer == 1 && (!more || aligned) && !client && !alarm)
-                        passes <= passes + 1'b1;
+                    if (boundary) begin
+                        if (diagnose && (hit || (stage == SHIFT && last))) passes <= 0;
+                        else passes <= passes + 1'b1;
+                    end
                     if (client) phase <= BUSY;
                     else if (alarm) phase <= REJECT;
-                    else if (timer == 1 && more && !aligned) timer <= 1;
+                    else if (timer == 1 && pause)
+                        timer <= slot && last ? {4'd0,span} : 8'd1;
                     else if (timer == 1 && more) begin
                         phase <= PLAY;
                         sending <= 1;
@@ -147,7 +205,8 @@ module recall(
                         remaining <= times;
                         padding <= 20;
                         elapsed <= 0;
-                    end else if (timer == 1) phase <= RESTORED;
+                    end else if (timer == 1 && diagnose && stage != SEARCH) phase <= REJECT;
+                    else if (timer == 1) phase <= RESTORED;
                     else timer <= timer - 1'b1;
                 end
                 default: phase <= phase;

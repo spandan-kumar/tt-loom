@@ -259,6 +259,30 @@ function showQuery() {
     box.append(b);
     return b;
   }
+  if (sim.period != null) {
+    const { trials, period, finish } = sim;
+    message(period ? period + ' clocks · fault returned on trial ' + trials.length :
+      'Clock hypothesis rejected on trial ' + trials.length, !period);
+    const focus = (n, title, note) => {
+      const at = trials[n - 1].start + 471;
+      const present = sim.rows[at].input & 1;
+      const button = add(title, at, 84, 'Trial ' + n + ' · ' +
+        (present ? 'Leading sample present. ' : 'Leading sample missing. ') + note);
+      if (!present) button.className = 'miss';
+      return button;
+    };
+    add('First fault', sim.stop, 100, 'The client sees the original error. Echo releases both outputs and starts a full scan.');
+    focus(11, '11 · First repeat', 'A clean run of eight would have let this fault through.');
+    focus(22, '22 · Prediction', 'Eleven trials apart. The same sequence could come from a clock or a word counter.');
+    const shift = focus(33, '33 · Delay one clock', period ?
+      'A single extra clock moved the reply off the bad phase. Echo will add ten more to restore it.' :
+      'The error persisted after a one-clock shift. A single bad phase cannot explain these replies.');
+    if (period) focus(trials.length, '44 · Return', 'The error came back on schedule after Echo restored the original phase.');
+    add('Stopped', finish + 25, 112, 'Both outputs remain disabled. Host read 05 returned ' + period +
+      (period ? ' for the inferred period.' : ' for an unresolved fault.'));
+    shift.click();
+    return;
+  }
   if (sim.trials) {
     const { trials, stop, passed, finish, restored, relapse } = sim;
     const single = relapse >= 0;
@@ -380,7 +404,8 @@ function execute() {
       const key = mode.value,
         spec = snapshot();
       $('gapChoice').hidden = !syncView(key) || $('damage').value !== 'twins';
-      if (key === 'trials') spec.recall = $('trialPolicy').value;
+      if (key === 'period') spec.recall = $('periodDevice').value;
+      else if (key === 'trials') spec.recall = $('trialPolicy').value;
       else if (key === 'recall') spec.recall = $('change').value;
       else if (key === 'history' || key === 'vigil') spec.query = { history: true, vigil: key === 'vigil', device: $('bankPeer').value, audit: $('depth').value === 'all' };
       else if (key === 'query') spec.query = { device: $('peer').value, audit: $('depth').value === 'all' };
@@ -530,13 +555,13 @@ function execute() {
 }
 let current;
 function select(reset = false) {
-  if (current && !['echo', 'recover', 'sync', 'consensus', 'query', 'history', 'vigil', 'recall', 'trials'].includes(current) && !reset) drafts.set(current, snapshot());
+  if (current && !['echo', 'recover', 'sync', 'consensus', 'query', 'history', 'vigil', 'recall', 'trials', 'period'].includes(current) && !reset) drafts.set(current, snapshot());
   if (current !== mode.value && ['vigil', 'history', 'query'].includes(mode.value)) {
     $('bankPeer').value = mode.value === 'vigil' ? 'banks_exception' : 'banks';
     $('depth').value = 'fast';
   }
   current = mode.value;
-  const querying = ['query', 'history', 'vigil', 'recall', 'trials'].includes(current),
+  const querying = ['query', 'history', 'vigil', 'recall', 'trials', 'period'].includes(current),
     echo = current === 'echo',
     recoveryMode = current === 'recover',
     syncMode = syncView(current);
@@ -548,9 +573,10 @@ function select(reset = false) {
   }
   document.querySelectorAll('.query').forEach((el) => (el.hidden = !querying));
   $('peer').parentElement.hidden = current !== 'query';
+  $('periodLabel').hidden = current !== 'period';
   $('trialLabel').hidden = current !== 'trials';
   $('changeLabel').hidden = current !== 'recall';
-  $('depth').parentElement.hidden = !querying || current === 'recall' || current === 'trials';
+  $('depth').parentElement.hidden = !querying || current === 'recall' || current === 'trials' || current === 'period';
   $('bankLabel').hidden = !['history', 'vigil'].includes(current);
   document.querySelectorAll('.sync').forEach((el) => (el.hidden = !syncMode));
   document.querySelectorAll('.recovery').forEach((el) => (el.hidden = !recoveryMode));
@@ -559,6 +585,7 @@ function select(reset = false) {
   $('hint').textContent = presets[current].hint;
   if (reset) {
     drafts.delete(current);
+    $('periodDevice').value = 'clock11';
     $('trialPolicy').value = 'phase8';
     $('change').value = 'move';
     $('peer').value = 'a';
@@ -587,7 +614,8 @@ function select(reset = false) {
   }
 }
 mode.onchange = () => select();
-$('trialPolicy').onchange =
+$('periodDevice').onchange =
+  $('trialPolicy').onchange =
   $('change').onchange =
   $('bankPeer').onchange =
   $('peer').onchange =

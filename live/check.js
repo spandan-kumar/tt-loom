@@ -43,6 +43,22 @@ for (const key of Object.keys(presets)) {
   const spec = presetSpec(key);
   const r = run(spec, log);
   results[key] = r.results;
+  if (key === 'period') {
+    const other = run({recall: 'count11'}, log);
+    assert.equal(r.period, 11);
+    assert.equal(other.period, 0);
+    const shifted = r.trials[32].start + 471;
+    assert.equal(r.rows.findIndex((x,i) => x.input !== other.rows[i]?.input), shifted);
+    for (const x of [r, other]) {
+      assert.equal(x.phase, 12);
+      assert.equal(x.trials.length, x === r ? 44 : 33);
+      assert(x.rows.slice(x.stop).every(y => !(y.oe & 4) && !(y.out & 4)));
+      const missed = x.trials.flatMap((w,i) => (x.rows[w.start+471].input & 1) ? [] : [i+1]);
+      assert.deepEqual(missed, [11,22,x.trials.length]);
+      for (let i = 1; i < x.trials.length; i++)
+        assert.equal(x.trials[i].start - x.trials[i-1].start, i === 32 ? 660 : i === 33 ? 669 : 659);
+    }
+  }
   if (key === 'trials') {
     assert.equal(r.passed, 7);
     assert.equal(r.phase, 12);

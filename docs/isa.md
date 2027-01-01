@@ -88,6 +88,8 @@ Hold ui_in zero during reset. Keep reset asserted for multiple rising edges with
 | 35 / 36 | Synchronized pins low/high nibble |
 | 37 | Bits 6..0 are incoming link empty, outgoing link full, outgoing link empty, result full, host input empty, stalled, current PC valid |
 
+Send 7B, 10, 55 to [diagnose a periodic disagreement](period.md). 16 clean trials are required for service after a retraining pass. Any private failure prevents reconnection and may trigger further diagnostic replays. Read 05 for an inferred period of 2–16 clocks or zero if unresolved, 03 for phase and 00 bit 6 for service. Keep A1 idle throughout recovery.
+
 Send 7B, 08, 55 to [check eight replay phases](trials.md) after one full retraining. Read 04 for the number of complete trials (0–8), 03 for recovery phase and 00 bit 6 for service. Keep A1 low during recovery. The teacher must tolerate repeated requests.
 
 Send 7B, 01, 55 to enable [one automatic recovery attempt](recall.md). During recovery the client must remain idle. Read 03 for phase and use 00 bit 6 for service authorization.

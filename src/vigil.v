@@ -4,7 +4,8 @@
 // trails A2 by two clocks. Compare after synchronizing that reply.
 module vigil_monitor(
     input wire clk, clear, sample, client, predicted, request,
-    output wire ready,
+    input wire observe,
+    output wire ready, mismatch,
     output reg fault,
     output reg [1:0] cause,
     output reg [5:0] count
@@ -12,6 +13,7 @@ module vigil_monitor(
     reg [7:0] quiet;
     reg [2:0] pipe;
     assign ready = quiet[7] && !fault;
+    assign mismatch = ready && sample != pipe[2];
     always @(posedge clk) begin
         if (clear) begin
             quiet <= 0;
@@ -30,7 +32,7 @@ module vigil_monitor(
             end else begin
                 pipe <= {pipe[1:0], predicted};
                 if (request && count != 63) count <= count + 1'b1;
-                if (sample != pipe[2]) begin
+                if (mismatch && !observe) begin
                     fault <= 1;
                     cause <= {1'b0,sample};
                 end

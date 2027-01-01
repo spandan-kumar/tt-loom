@@ -311,14 +311,17 @@ function questionPeer(hw, rows, query) {
 // External teacher on A3/A0. Its only observations are pad levels. The
 // host arms once and reads the verdict after the private trial is over.
 function recoveryTrial(hw, rows, scenario) {
-  const trials = ['phase8', 'single', 'steady'].includes(scenario);
+  const diagnose = ['clock11', 'count11'].includes(scenario);
+  const cycle = diagnose ? 11 : 8;
+  let occurrences = 0;
+  const trials = diagnose || ['phase8', 'single', 'steady'].includes(scenario);
   const counter = scenario === 'counter';
   const word = trials ? [1, 1, 63, 7, 7, 11] : counter ? Array(39).fill(1) : [1, 1, 63, 7, 7, 12];
   const words = [], replies = new Set();
   let cut = 11, high = 0, last = -300, prev = 0;
   let badPhase = -1, drift = 0;
   hw.cmd(123);
-  hw.cmd(trials && scenario !== 'single' ? 8 : 1);
+  hw.cmd(diagnose ? 16 : trials && scenario !== 'single' ? 8 : 1);
   hw.cmd(85);
   function tick(client = false) {
     const t = rows.length;
@@ -331,12 +334,14 @@ function recoveryTrial(hw, rows, scenario) {
       const match = trials && current.widths.length === word.length &&
         current.widths.every((width, i) => word[i] === width);
       if (match && badPhase < 0) {
-        badPhase = t % 8;
+        badPhase = t % cycle;
         if (scenario === 'steady') drift = 2;
       }
-      const delay = trials ? (high <= 11 ? 11 : 12) + drift : high <= cut ? 8 : 12;
+      const delay = diagnose ? (high <= 11 ? 10 : 18) : trials ? (high <= 11 ? 11 : 12) + drift : high <= cut ? 8 : 12;
       const skip = (counter && current.widths.length % 39 === 0) ||
-        (match && scenario !== 'steady' && t % 8 === badPhase);
+        (match && scenario !== 'steady' &&
+          (scenario === 'count11' ? occurrences % cycle === 0 : t % cycle === badPhase));
+      if (match) occurrences++;
       for (let k = skip ? 1 : 0; k < 5; k++) replies.add(t + delay + k);
       high = 0;
       last = t;
@@ -377,10 +382,11 @@ function recoveryTrial(hw, rows, scenario) {
       for (let i = 0; i < 140; i++) tick(i >= 30 && i < 41);
     }
     const status = hw.cmd(0), phase = hw.cmd(3);
-    const passed = scenario === 'single' ? Number(restored) : hw.cmd(4);
+    const period = diagnose ? hw.cmd(5) : null;
+    const passed = diagnose ? null : scenario === 'single' ? Number(restored) : hw.cmd(4);
     return { rows, images: [[], []], results: [[], []], vigil: true, recall: true,
       word, cost, stop, trial: runs[0], retry, finish, restored, status, phase, passed,
-      trials: runs, scenario, relapse };
+      trials: runs, scenario, relapse, period };
   }
   const requests = [12, 23, 24];
   for (const n of requests)

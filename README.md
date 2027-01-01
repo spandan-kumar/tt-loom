@@ -1,13 +1,19 @@
 # Loom · two programmable wire engines and a learning responder
 
-[![RTL and formal](https://github.com/spandan-kumar/tt-loom/actions/workflows/test.yaml/badge.svg?branch=competition%2Fecho-trials)](https://github.com/spandan-kumar/tt-loom/actions/workflows/test.yaml)
-[![Tiny Tapeout](https://github.com/spandan-kumar/tt-loom/actions/workflows/gds.yaml/badge.svg?branch=competition%2Fecho-trials)](https://github.com/spandan-kumar/tt-loom/actions/workflows/gds.yaml?query=branch%3Acompetition%2Fecho-trials)
+[![RTL and formal](https://github.com/spandan-kumar/tt-loom/actions/workflows/test.yaml/badge.svg?branch=competition%2Fecho-period)](https://github.com/spandan-kumar/tt-loom/actions/workflows/test.yaml)
+[![Tiny Tapeout](https://github.com/spandan-kumar/tt-loom/actions/workflows/gds.yaml/badge.svg?branch=competition%2Fecho-period)](https://github.com/spandan-kumar/tt-loom/actions/workflows/gds.yaml?query=branch%3Acompetition%2Fecho-period)
 
 **[Run Loom in your browser](https://spandan-kumar.github.io/tt-loom/demo/live.html)** · [Design](docs/design.md) · [Instruction set](docs/isa.md) · [Examples](examples) · [Evidence and AI disclosure](docs/verification.md) · [Datasheet](docs/info.md)
 
 Loom lets you invent a protocol after fabrication and program both ends of it on the same chip. Each engine has 64 writable instructions, four outputs and access to all eight inputs. The engines share a clock and exchange bytes through FIFOs. They can talk to each other, bridge two buses, or split packet construction and line coding between them.
 
 This is our design for the [Jane Street protocol emulator challenge](https://tinytapeout.com/competitions/jane-street-tt-protocol-emulator/) on Tiny Tapeout IHP CMOS5L, 8×4 tiles. [The earlier layout passed GDS, precheck and gate simulation](https://github.com/spandan-kumar/tt-loom/actions/runs/53097436521). This revision lets Echo learn from a live mistake and test the replacement before reconnecting. Check the badges for this revision.
+
+## Clock or counter?
+
+[Try two devices that agree until trial 33](docs/period.md). Both fail on trials 11 and 22. Echo adds a single clock to a request gap and the two devices finally disagree. It predicts when the clock fault will return, checks that prediction and reports the period over the host bus.
+
+[![One extra clock separates two otherwise identical traces](demo/period.png)](docs/period.md)
 
 ## Would you reconnect after seven clean tests?
 

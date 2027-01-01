@@ -4,10 +4,10 @@
     (* keep *) wire last_high = in_word && sending && timer == 1 && remaining == 1 && runs == 1;
     (* keep *) wire before_next = last_high && sweep && passes < 7;
     (* keep *) wire before_last = last_high && sweep && passes == 7;
-    (* keep *) wire next_trial = phase == DRAIN && timer == 1 && sweep && passes < 7 && aligned && !client && !alarm;
-    (* keep *) wire verdict = phase == DRAIN && timer == 1 && sweep && passes == 7 && !client && !alarm;
+    (* keep *) wire next_trial = !diagnose && phase == DRAIN && timer == 1 && sweep && passes < 7 && aligned && !client && !alarm;
+    (* keep *) wire verdict = !diagnose && phase == DRAIN && timer == 1 && sweep && passes == 7 && !client && !alarm;
     (* keep *) wire private_phase = phase == PLAY || phase == DRAIN;
-    (* keep *) wire must_stay_off = private_phase && sweep && passes < 7;
+    (* keep *) wire must_stay_off = !diagnose && private_phase && sweep && passes < 7;
     (* keep *) wire disturbed = private_phase && (alarm || client);
     (* keep *) wire recirculate = sweep && private_phase && shift;
     (* keep *) wire preserved = data == oldest;
@@ -16,7 +16,7 @@
     (* keep *) wire legal = elapsed < 210;
     (* keep *) wire rule = aligned == (candidate[0] && candidate % 8'd3 != 8'd0 &&
                                       candidate % 8'd5 != 8'd0 && candidate % 8'd7 != 8'd0);
-    (* keep *) wire pending = phase == DRAIN && timer == 1 && more && !aligned && !client && !alarm;
+    (* keep *) wire pending = !diagnose && phase == DRAIN && timer == 1 && more && !aligned && !client && !alarm;
     reg [7:0] prior;
     reg [3:0] total, size;
     reg [4:0] turns;

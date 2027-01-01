@@ -49,6 +49,11 @@ const presets = {
     pins: { 0: 'TX+', 1: 'TX−' },
     hint: 'B produces an ARP request. A launches Manchester half-bits and computes the FCS. Zoom in to see the two-clock half-bits. Edit a byte in B and compare the tail.',
   },
+  period: {
+    title: 'Echo · clock or counter?',
+    pins: { 1: 'Client', 3: 'Teacher in', 0: 'Reply', 2: 'Replica', 8: 'Enabled' },
+    hint: 'Two devices fail on trials 11 and 22. Echo delays trial 33 by one clock. Switch devices and watch the green reply at the cursor. The replica stays disconnected throughout.',
+  },
   trials: {
     title: 'Echo · catch an intermittent fault',
     pins: { 1: 'Client', 3: 'Teacher in', 0: 'Reply', 2: 'Replica', 8: 'Enabled' },
@@ -105,6 +110,7 @@ const presets = {
 };
 function presetSpec(key) {
   const p = presets[key];
+  if (key === 'period') return { recall: 'clock11' };
   if (key === 'trials') return { recall: 'phase8' };
   if (key === 'recall') return { recall: 'move' };
   if (key === 'vigil') return { query: { history: true, vigil: true, device: 'banks_exception', audit: false } };

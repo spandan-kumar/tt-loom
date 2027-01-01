@@ -4,8 +4,8 @@
     (* keep *) wire early = !fault && quiet < 128 && (client || sample);
     (* keep *) wire stopped = fault && !ready;
     (* keep *) wire premature = stopped && cause == 2;
-    (* keep *) wire no_reply = ready && pipe[2] && !sample;
-    (* keep *) wire extra = ready && !pipe[2] && sample;
+    (* keep *) wire no_reply = !observe && ready && pipe[2] && !sample;
+    (* keep *) wire extra = !observe && ready && !pipe[2] && sample;
     (* keep *) wire missing_ok = stopped && cause == 0;
     (* keep *) wire extra_ok = stopped && cause == 1;
     (* keep *) wire match = ready && pipe[2] == sample;
