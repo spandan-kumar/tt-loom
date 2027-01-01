@@ -49,6 +49,11 @@ const presets = {
     pins: { 0: 'TX+', 1: 'TX−' },
     hint: 'B produces an ARP request. A launches Manchester half-bits and computes the FCS. Zoom in to see the two-clock half-bits. Edit a byte in B and compare the tail.',
   },
+  recall: {
+    title: 'Echo · relearn after a fault',
+    pins: { 1: 'Client', 3: 'Teacher in', 0: 'Reply', 2: 'Replica', 8: 'Enabled' },
+    hint: 'Echo saves the failing requests and tries them again with the output disconnected. Switch to the counter to see a teacher that passes retraining but fails the private trial.',
+  },
   vigil: {
     title: 'Echo · verify live replies',
     pins: { 1: 'Client', 3: 'Forward', 0: 'Teacher', 2: 'Replica', 8: 'Enabled' },
@@ -95,6 +100,7 @@ const presets = {
 };
 function presetSpec(key) {
   const p = presets[key];
+  if (key === 'recall') return { recall: 'move' };
   if (key === 'vigil') return { query: { history: true, vigil: true, device: 'banks_exception', audit: false } };
   if (key === 'history') return { query: { history: true, device: 'banks', audit: false } };
   if (key === 'query') return { query: { device: 'a', audit: false } };

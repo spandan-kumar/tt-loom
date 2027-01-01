@@ -17,12 +17,33 @@ for (const bad of [
   'nop\n'.repeat(65),
 ])
   assert.throws(() => assemble(bad));
+function checkTrial(r, restore) {
+  assert.equal(r.restored, restore);
+  assert.equal(r.status, restore ? 87 : 12);
+  assert.equal(r.phase, restore ? 1 : 12);
+  assert.deepEqual(r.trial.widths, r.word);
+  assert(r.rows.slice(r.stop, r.finish).every(x => !(x.oe & 4) && !(x.out & 4)));
+  if (!restore) assert(r.rows.slice(r.finish).every(x => x.oe === 0));
+  else {
+    let start = r.finish + 1;
+    for (const w of [12, 23, 24]) {
+      const delay = w <= 23 ? 8 : 12;
+      for (let i = 0; i < w + 74; i++) {
+        const row = r.rows[start + i];
+        assert.equal(row.oe, 12);
+        assert.equal(!!(row.out & 4), i >= w + delay && i < w + delay + 5);
+      }
+      start += w + 74;
+    }
+  }
+}
 const quick = process.argv.includes('--quick');
 for (const key of Object.keys(presets)) {
   if (key === 'blank' || (quick && !['rails', 'pair', 'spi'].includes(key))) continue;
   const spec = presetSpec(key);
   const r = run(spec, log);
   results[key] = r.results;
+  if (key === 'recall') checkTrial(r, true);
   if (key === 'vigil') {
     assert.equal(r.count, 4);
     assert.equal(r.status, 5);
@@ -111,6 +132,7 @@ if (!quick) {
       assert.equal(r.tests.findIndex(t => !t.match), device === 'banks' ? -1 : 3);
     }
   }
+  checkTrial(run({recall: 'counter'}, log), false);
   const healthy = run({query: {history: true, vigil: true, device: 'banks', audit: false}}, log);
   assert.equal(healthy.count, 8);
   assert.equal(healthy.stop, -1);

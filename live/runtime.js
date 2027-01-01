@@ -57,6 +57,7 @@ function run(spec, log) {
   const hw = bench(log),
     rows = [],
     images = [];
+  if (spec.recall) return recoveryTrial(hw, rows, spec.recall);
   if (spec.query) return questionPeer(hw, rows, spec.query);
   if (spec.echo) {
     hw.cmd(spec.echo.command);
@@ -305,4 +306,58 @@ function questionPeer(hw, rows, query) {
   }
   const status = hw.cmd(0);
   return { rows, images: [[], image], results: [[], []], status, probes, cost, tests, locked, history };
+}
+
+// External teacher on A3/A0. Its only observations are pad levels. The
+// host arms once and reads the verdict after the private trial is over.
+function recoveryTrial(hw, rows, scenario) {
+  const counter = scenario === 'counter';
+  const word = counter ? Array(39).fill(1) : [1, 1, 63, 7, 7, 12];
+  const words = [], replies = new Set();
+  let cut = 11, high = 0, last = -300, prev = 0;
+  hw.cmd(123);
+  hw.cmd(1);
+  hw.cmd(85);
+  function tick(client = false) {
+    const t = rows.length;
+    if (prev & 8) {
+      if (!high && t - last >= 128) words.push({ start: t - 1, widths: [] });
+      high++;
+    } else if (high) {
+      const current = words.at(-1);
+      current.widths.push(high);
+      const delay = high <= cut ? 8 : 12;
+      const skip = counter && current.widths.length % 39 === 0;
+      for (let k = skip ? 1 : 0; k < 5; k++) replies.add(t + delay + k);
+      high = 0;
+      last = t;
+    }
+    const r = hw.tick((client ? 2 : 0) | Number(replies.has(t)));
+    prev = r.out & r.oe;
+    rows.push(r);
+    return r.oe;
+  }
+  function waitWhile(oe) {
+    for (let i = 0; i < 130000; i++) if (tick() !== oe) return rows.length - 1;
+    throw Error('No decision before timeout');
+  }
+  const cost = waitWhile(8);
+  if (rows[cost].oe !== 12) throw Error('Initial training rejected');
+  let stop = -1;
+  for (const [k, n] of word.entries()) {
+    if (!counter && k === word.length - 1) cut = 23;
+    for (let i = 0; i < n + 74; i++)
+      if (tick(i < n) === 0 && stop < 0) stop = rows.length - 1;
+  }
+  if (stop < 0) throw Error('Missed the changed answer');
+  const retry = waitWhile(0);
+  const finish = waitWhile(8);
+  const restored = rows[finish].oe === 12;
+  const trial = words.at(-1);
+  const requests = [12, 23, 24];
+  for (const n of requests)
+    for (let i = 0; i < n + 74; i++) tick(i < n);
+  const status = hw.cmd(0), phase = hw.cmd(3);
+  return { rows, images: [[], []], results: [[], []], vigil: true, recall: true,
+    counter, word, cost, stop, trial, retry, finish, restored, status, phase };
 }

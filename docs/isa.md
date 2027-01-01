@@ -88,6 +88,8 @@ Hold ui_in zero during reset. Keep reset asserted for multiple rising edges with
 | 35 / 36 | Synchronized pins low/high nibble |
 | 37 | Bits 6..0 are incoming link empty, outgoing link full, outgoing link empty, result full, host input empty, stalled, current PC valid |
 
+Send 7B, 01, 55 to enable [one automatic recovery attempt](recall.md). During recovery the client must remain idle. Read 03 for phase and use 00 bit 6 for service authorization.
+
 For [adaptive tests and continuous verification](vigil.md), send 7B then 55 with no intervening writes. Keep the teacher connected. A3 forwards requests in service. Read 00 for status, 01 for bank flags after lock and 02 for the saturating request count. Stop codes 4, 5 and 6 indicate a missing high, unexpected high or activity during the reset guard. Re-arm explicitly.
 
 To learn [hidden state](history.md), send 78 then 55 without loading any chunks. After lock 00 reads the current cut with bit 6 set and 01 reads the two-state flag and bank in bits 1 and 0. From normal mode the full seven-bit value 55 starts [active interrogation](query.md). The values 56 and 57 select [uncertainty-aware strobes](consensus.md), 5c and 5e select [self-healing synchronization](sync.md), 58 and 5a select [autonomous recovery](recovery.md), 59 and 5b select [independent edge timing](skew.md), 5d and 5f select [relative timing](tracking.md), 78–7b control [Echo](echo.md) and 7c–7f select [absolute calibration](calibration.md). These use lane B encodings that otherwise have no engine operation.

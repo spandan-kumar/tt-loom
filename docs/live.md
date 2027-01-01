@@ -2,6 +2,10 @@
 
 [Open the workbench](https://spandan-kumar.github.io/tt-loom/demo/live.html) or save [the single HTML file](../demo/live.html) and open it locally. Assembly, simulation and downloads work offline. Only the documentation links need a network connection.
 
+## Replay a failure before reconnecting
+
+Select [Echo · relearn after a fault](recall.md). The external teacher can change its boundary or skip one sample on every 39th reply. Compare the private replay and the output enable in the two cases. The browser supplies the external teacher and client pulses.
+
 ## Keep checking the replica
 
 Choose [Echo · verify live replies](vigil.md). Compare the silent switch with the next reply. OE shows the replica output enable. Click After stop to see the client continue after both outputs are released. Switch to Two banks for a clean control.
@@ -91,4 +95,4 @@ python3 live/check.py --fresh  # regenerate in memory with Yosys
 python3 live/pack.py           # rebuild demo/live.html after editing
 ```
 
-The full [check](../live/check.py) compares 25 example images with the Python assembler and 608,229 clocks with Icarus. It replays raw host and pad inputs and compares host replies, drive values, output enables and instruction issues. It includes reset, loading, altered payloads and pauses, Echo timing, recovery and synchronization cases, and queue reads. These are finite regression tests. The [cocotb tests](../test/protocols.py) independently check protocol behavior. See [verification](verification.md) for physical results and AI assistance.
+The full [check](../live/check.py) compares 25 example images with the Python assembler and 807,998 clocks with Icarus. It replays raw host and pad inputs and compares host replies, drive values, output enables and instruction issues. It includes reset, loading, altered payloads and pauses, Echo timing, recovery and synchronization cases, and queue reads. These are finite regression tests. The [cocotb tests](../test/protocols.py) independently check protocol behavior. See [verification](verification.md) for physical results and AI assistance.

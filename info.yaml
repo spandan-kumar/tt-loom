@@ -22,6 +22,7 @@ project:
     - "query.v"
     - "history.v"
     - "vigil.v"
+    - "recall.v"
 pinout:
   ui[0]: "Host data 0"
   ui[1]: "Host data 1"

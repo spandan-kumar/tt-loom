@@ -10,7 +10,7 @@ module loom_echo (
 );
     reg pin_meta, raw_sync;
     reg running, learning, framed, tracking, skew_mode, recovering, healing, builtin_mode;
-    reg cautious, steady, asking, thorough, memory_mode, vigil;
+    reg cautious, steady, asking, thorough, memory_mode, vigil, auto_retry;
     wire two_states;
     wire [11:0] learned_row;
     wire interrogate = chunk == 6'h15;
@@ -23,7 +23,15 @@ module loom_echo (
     wire careful = chunk[5:1] == 5'b01011;
     reg [4:0] count;
     reg [129:0] image;
-    wire empty_loader = preset && interrogate && active && !running && count == 0;
+    wire loader = preset && interrogate && active && !running;
+    wire recover_key = loader && watch && count == 1 && image[5:0] == 1;
+    wire discover = loader && (count == 0 || recover_key);
+    wire tape_shift, increment, reset_query, external, private_high, stopped;
+    wire [5:0] tape_data;
+    wire [3:0] retry_phase;
+    wire retrying = auto_retry && !external;
+    wire published = cloned && !retrying;
+    wire forwarded = retrying ? private_high : client;
 
     always @(posedge clk) begin
         if (!active || clear) {pin_meta,raw_sync} <= 0;
@@ -39,9 +47,10 @@ module loom_echo (
             learning <= passive;
             asking <= preset && interrogate;
             // A fresh, empty Echo loader (78) before 55 selects state discovery.
-            memory_mode <= empty_loader;
+            memory_mode <= discover;
+            auto_retry <= recover_key;
             // 7B leaves loopback asserted until the 55 command edge.
-            vigil <= empty_loader && watch;
+            vigil <= discover && watch;
             thorough <= preset && interrogate && client;
             cautious <= preset && careful;
             steady <= preset && careful && chunk[0];
@@ -51,6 +60,10 @@ module loom_echo (
             recovering <= preset && !chunk[5] && !chunk[0];
             framed <= passive && (chunk[0] || !chunk[5]);
             builtin_mode <= preset;
+        end else if (auto_retry && tape_shift) begin
+            image <= {image[123:0],tape_data};
+        end else if (auto_retry && increment) begin
+            image[5:0] <= image[5:0] + 1'b1;
         end else if (!running) begin
             if (write && count < 22) begin
                 image <= {image[123:0],chunk};
@@ -100,13 +113,14 @@ module loom_echo (
     reg [8:0] low_run;
     wire clear_path = !active || clear || !running;
     wire restored, wake, slot, damaged, last;
-    query learner(.clk(clk), .clear(clear_path || !asking), .thorough(thorough),
+    query learner(.clk(clk), .clear(clear_path || !asking || (auto_retry && reset_query)),
+        .thorough(thorough || retrying),
         .memory_mode(memory_mode), .vigil(vigil), .bank(state), .symbol(symbol[0]),
         .learned_row(learned_row), .two(two_states),
         .sample(raw_sync), .probe(probe), .locked(learned), .failed(failed),
         .cut(boundary_width), .first(first_reply), .second(second_reply));
     assign cloned = learned && (!vigil || monitoring);
-    wire pin_sync = asking ? (cloned && client) : healing ? restored : raw_sync;
+    wire pin_sync = asking ? (cloned && forwarded) : healing ? restored : raw_sync;
     wire fall = !pin_sync && width != 0;
     wire data_slot = !framed || slot;
     repair filter(.clk(clk), .clear(clear_path || !healing), .pin(raw_sync), .clean(restored));
@@ -128,6 +142,17 @@ module loom_echo (
     wire [5:0] measured = skew_mode ? {1'b0,ticks} : tracking ? relative : width[5:0];
     wire accepted = fall && data_slot &&
                     (!tracking || (!invalid_ref && width >= 6 && width <= 180));
+    recall retrainer(
+        .clk(clk), .clear(clear_path || !auto_retry), .ready(cloned),
+        .alarm(alarm), .failed(failed), .client(client),
+        .start(start), .accept(accepted), .high(pin_sync),
+        .width(width[5:0]), .low(low_run),
+        .newest(image[11:6]), .copies(image[5:0]),
+        .oldest(image[119:114]), .times(image[113:108]),
+        .shift(tape_shift), .increment(increment), .data(tape_data),
+        .restart(reset_query), .external(external), .private_high(private_high),
+        .phase(retry_phase), .stop(stopped)
+    );
     vigil_monitor supervisor(
         .clk(clk), .clear(clear_path || !vigil || !learned),
         .sample(raw_sync), .client(client), .predicted(ribbon1[0]), .request(accepted),
@@ -184,7 +209,9 @@ module loom_echo (
         else fixed_lock <= ready;
     end
     wire drive = running && ((!learning && !asking) || locked);
-    assign status = vigil && chunk == 2 ? {1'b0,served} :
+    assign status = auto_retry && chunk == 3 ? {3'b0,retry_phase} :
+                    retrying ? {3'b0,retry_phase} :
+                    vigil && chunk == 2 ? {1'b0,served} :
                     vigil && alarm ? {5'd1,cause} :
                     memory_mode && cloned && chunk == 1 ? {5'd0,two_states,state} :
                     asking ? (cloned ? {1'b1,boundary_width} : {5'd0,failed,thorough}) :
@@ -233,8 +260,9 @@ module loom_echo (
         end
     end
 
-    assign out = {asking && (probe || (vigil && cloned && client)),ribbon1[0],ribbon0[0],1'b0};
-    assign oe = asking ? (active && !failed && !(vigil && alarm) ? {1'b1,cloned,2'b00} : 4'h0) :
+    assign out = {asking && (probe || (vigil && cloned && forwarded)),ribbon1[0] && (!auto_retry || published),ribbon0[0],1'b0};
+    assign oe = asking ? (active && !failed && !(vigil && alarm) &&
+                        !(auto_retry && (stopped || reset_query)) ? {1'b1,published,2'b00} : 4'h0) :
                 (active && drive) ? 4'h6 : 0;
 endmodule
 `default_nettype wire

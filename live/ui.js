@@ -164,7 +164,11 @@ function cursor(n, center = false) {
   slider.value = at;
   const row = sim.rows[at];
   let msg = 'CLK ' + at + '  ·  ';
-  if (sim.vigil && sim.stop >= 0 && at >= sim.stop) msg += 'Outputs released';
+  if (sim.recall) {
+    msg += at < sim.cost ? 'Learning' : at < sim.stop ? 'In service' :
+      at < sim.retry ? 'Disconnected' : at < sim.trial.start ? 'Relearning' :
+      at < sim.finish ? 'Private trial' : sim.restored ? 'Restored · cut ' + row.cut : 'Stopped';
+  } else if (sim.vigil && sim.stop >= 0 && at >= sim.stop) msg += 'Outputs released';
   else if (sim.history && sim.locked && at >= sim.cost) msg += 'Bank ' + row.bank + ' · cut ' + row.cut;
   else if (mode.value === 'query' || sim.history) msg += at < sim.cost ? 'Asking the teacher' : sim.locked ? 'Serving requests' : 'Rejected';
   else if (syncView(mode.value)) msg += row.damage ? 'Damage flagged' : row.lock ? 'In service' : 'Listening';
@@ -234,8 +238,8 @@ function clearTrace() {
 }
 function showQuery() {
   const { probes, cost, tests, locked, status, history } = sim;
-  const missed = tests.filter(t => !t.match).length;
-  const cuts = [...new Set(tests.map(t => t.cut))];
+  const missed = (tests || []).filter(t => !t.match).length;
+  const cuts = [...new Set((tests || []).map(t => t.cut))];
   const text = locked ? (history ? 'Cuts ' + cuts.join(' / ') : 'Cut ' + (status & 63)) + ' · ' + (tests.length - missed) + '/' + tests.length + ' matched'
                       : 'Rejected · replica released';
   if (!sim.vigil) message(probes.length + (probes.length === 1 ? ' probe · ' : ' probes · ') + text, missed > 0 || !locked);
@@ -253,6 +257,24 @@ function showQuery() {
     b.onclick = () => choose(b, start, duration, caption);
     box.append(b);
     return b;
+  }
+  if (sim.recall) {
+    const { counter, word, stop, trial, retry, finish, restored } = sim;
+    message(word.length + ' saved requests · ' + (restored ? 'Restored at cut ' + (status & 63) :
+      'Trial failed · outputs released'), !restored);
+    add('First fault', stop, 105,
+      'The teacher and replica first disagree here. The enable drops four clocks after the wrong replica sample.');
+    add('Relearn', retry + 960, 1920,
+      'The learner starts over and scans every width. Only the teacher sees these probes.');
+    const duration = finish - trial.start + 60;
+    const saved = counter ? '39 requests of width 1' : trial.widths.join(' → ');
+    const replay = add('Private trial', trial.start - 30 + Math.floor(duration/2), duration,
+      'Saved widths · ' + saved + '. Echo repeats the sequence with 74 low clocks between requests. The replica output stays disabled.');
+    const decision = add(restored ? 'Reconnected' : 'Still stopped', finish + 85, 290,
+      restored ? 'The trial passed. After a reset gap the new replica answers 12 and 23 as short, then 24 as long.' :
+      'The 39th reply failed again. The client continues, but neither output is enabled. No further retry is allowed.');
+    (restored ? replay : decision).click();
+    return;
   }
   if (sim.vigil) {
     const { stop, count } = sim;
@@ -329,7 +351,8 @@ function execute() {
       const key = mode.value,
         spec = snapshot();
       $('gapChoice').hidden = !syncView(key) || $('damage').value !== 'twins';
-      if (key === 'history' || key === 'vigil') spec.query = { history: true, vigil: key === 'vigil', device: $('bankPeer').value, audit: $('depth').value === 'all' };
+      if (key === 'recall') spec.recall = $('change').value;
+      else if (key === 'history' || key === 'vigil') spec.query = { history: true, vigil: key === 'vigil', device: $('bankPeer').value, audit: $('depth').value === 'all' };
       else if (key === 'query') spec.query = { device: $('peer').value, audit: $('depth').value === 'all' };
       else if (syncView(key)) spec.echo = syncStream($('damage').value, +$('receiver').value, +$('erased').value);
       else if (key === 'recover') spec.echo = recovery($('scenario').value, +$('policy').value);
@@ -343,7 +366,7 @@ function execute() {
       span = sim.rows.length;
       slider.max = span - 1;
       for (const id of ['csv', 'prev', 'next', 'fit', 'plus', 'minus']) $(id).disabled = false;
-      if (spec.query) {
+      if (spec.query || spec.recall) {
         channels = sim.vigil ? [1, 3, 0, 2, 8] : [3, 0, 1, 2];
         showQuery();
       } else if (syncView(key)) {
@@ -477,13 +500,13 @@ function execute() {
 }
 let current;
 function select(reset = false) {
-  if (current && !['echo', 'recover', 'sync', 'consensus', 'query', 'history', 'vigil'].includes(current) && !reset) drafts.set(current, snapshot());
+  if (current && !['echo', 'recover', 'sync', 'consensus', 'query', 'history', 'vigil', 'recall'].includes(current) && !reset) drafts.set(current, snapshot());
   if (current !== mode.value && ['vigil', 'history', 'query'].includes(mode.value)) {
     $('bankPeer').value = mode.value === 'vigil' ? 'banks_exception' : 'banks';
     $('depth').value = 'fast';
   }
   current = mode.value;
-  const querying = ['query', 'history', 'vigil'].includes(current),
+  const querying = ['query', 'history', 'vigil', 'recall'].includes(current),
     echo = current === 'echo',
     recoveryMode = current === 'recover',
     syncMode = syncView(current);
@@ -495,6 +518,8 @@ function select(reset = false) {
   }
   document.querySelectorAll('.query').forEach((el) => (el.hidden = !querying));
   $('peer').parentElement.hidden = current !== 'query';
+  $('changeLabel').hidden = current !== 'recall';
+  $('depth').parentElement.hidden = !querying || current === 'recall';
   $('bankLabel').hidden = !['history', 'vigil'].includes(current);
   document.querySelectorAll('.sync').forEach((el) => (el.hidden = !syncMode));
   document.querySelectorAll('.recovery').forEach((el) => (el.hidden = !recoveryMode));
@@ -503,6 +528,7 @@ function select(reset = false) {
   $('hint').textContent = presets[current].hint;
   if (reset) {
     drafts.delete(current);
+    $('change').value = 'move';
     $('peer').value = 'a';
     $('bankPeer').value = current === 'vigil' ? 'banks_exception' : 'banks';
     $('depth').value = 'fast';
@@ -529,7 +555,8 @@ function select(reset = false) {
   }
 }
 mode.onchange = () => select();
-$('bankPeer').onchange =
+$('change').onchange =
+  $('bankPeer').onchange =
   $('peer').onchange =
   $('depth').onchange =
   $('erased').onchange =
