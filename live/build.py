@@ -201,6 +201,7 @@ def compile_js(j):
         "out": "uio_out",
         "lock": "echo.locked",
         "cut": "echo.learned_cut",
+        "bank": "echo.state",
         "sample": "echo.pin_sync",
         "damage": "echo.damaged",
     }

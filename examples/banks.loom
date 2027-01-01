@@ -1,0 +1,52 @@
+# B1 requests, B0 replies. A long idle returns to bank zero.
+# The first pair of classes differs only in the next state.
+drive 1 0
+cfg limit_lo 96
+zero: wait 5 1 zero
+if 5 0 stay
+if 5 0 stay
+if 5 0 stay
+if 5 0 stay
+if 5 0 stay
+if 5 0 stay
+if 5 0 stay
+if 5 0 stay
+if 5 0 stay
+if 5 0 stay
+if 5 0 stay
+wait 5 0
+nop @4
+drive 1 1 @3
+drive 1 0
+br always one
+stay: nop @4
+drive 1 1 @3
+drive 1 0
+br always zero
+one: wait 5 1 zero
+if 5 0 read
+if 5 0 read
+if 5 0 read
+if 5 0 read
+if 5 0 read
+if 5 0 read
+if 5 0 read
+if 5 0 read
+if 5 0 read
+if 5 0 read
+if 5 0 read
+if 5 0 read
+if 5 0 read
+if 5 0 read
+if 5 0 read
+if 5 0 read
+if 5 0 read
+wait 5 0
+nop @1
+drive 1 1 @8
+drive 1 0
+br always zero
+read: nop @10
+drive 1 1 @6
+drive 1 0
+br always one

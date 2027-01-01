@@ -242,11 +242,12 @@ function syncGrades(plan, rows) {
 // Both sides execute in the same flattened RTL. Only pad wiring and
 // the held-out client stream live in JS. A sees neither program nor cut.
 function questionPeer(hw, rows, query) {
-  const { device, audit } = query;
-  const image = assemble(device === 'exception' ? examples.exception :
+  const { device, audit, history } = query;
+  const image = assemble(history ? examples[device] : device === 'exception' ? examples.exception :
     examples.teacher.replace('limit_lo 11', 'limit_lo ' + (device === 'b' ? 41 : 11)));
   hw.load(image, [], 1);
   hw.cmd(82);
+  if (history) hw.cmd(120);
   hw.cmd(85, audit ? 2 : 0);
   let prev = 0;
   const probes = [], tests = [];
@@ -257,7 +258,8 @@ function questionPeer(hw, rows, query) {
     return r;
   }
   let start = -1, locked = false;
-  for (let i = 0; i < 11000; i++) {
+  const budget = history ? 90000 : 11000;
+  for (let i = 0; i < budget; i++) {
     const r = tick((prev & 8) << 2);
     if (r.out & 8) {
       if (start < 0) start = i;
@@ -269,12 +271,12 @@ function questionPeer(hw, rows, query) {
       locked = !!(r.oe & 4);
       break;
     }
-    if (i === 10999) throw Error('Training timed out');
+    if (i === budget - 1) throw Error('Training timed out');
   }
   const cost = rows.length;
-  for (let i = 0; i < 16; i++) tick(0);
+  for (let i = 0; i < (history ? 180 : 16); i++) tick(0);
   if (locked) {
-    for (const n of [7, 11, 12, 32, 41, 42, 1, 63]) {
+    for (const n of history ? [7, 12, 7, 7, 18, 7, 63, 1] : [7, 11, 12, 32, 41, 42, 1, 63]) {
       const start = rows.length;
       let good = true, seen = false;
       for (let i = 0; i < n + 40; i++) {
@@ -282,9 +284,9 @@ function questionPeer(hw, rows, query) {
         if ((r.input & 1) !== ((r.out >> 2) & 1)) good = false;
         if (r.input & 1) seen = true;
       }
-      tests.push({ start, width: n, match: good && seen });
+      tests.push({ start, width: n, bank: rows[start].bank, cut: rows[start].cut, match: good && seen });
     }
   }
   const status = hw.cmd(0);
-  return { rows, images: [[], image], results: [[], []], status, probes, cost, tests, locked };
+  return { rows, images: [[], image], results: [[], []], status, probes, cost, tests, locked, history };
 }

@@ -1,13 +1,19 @@
 # Loom · two programmable wire engines and a learning responder
 
-[![RTL and formal](https://github.com/spandan-kumar/tt-loom/actions/workflows/test.yaml/badge.svg?branch=competition%2Fecho-query)](https://github.com/spandan-kumar/tt-loom/actions/workflows/test.yaml)
-[![Tiny Tapeout](https://github.com/spandan-kumar/tt-loom/actions/workflows/gds.yaml/badge.svg?branch=competition%2Fecho-query)](https://github.com/spandan-kumar/tt-loom/actions/workflows/gds.yaml?query=branch%3Acompetition%2Fecho-query)
+[![RTL and formal](https://github.com/spandan-kumar/tt-loom/actions/workflows/test.yaml/badge.svg?branch=competition%2Fecho-state)](https://github.com/spandan-kumar/tt-loom/actions/workflows/test.yaml)
+[![Tiny Tapeout](https://github.com/spandan-kumar/tt-loom/actions/workflows/gds.yaml/badge.svg?branch=competition%2Fecho-state)](https://github.com/spandan-kumar/tt-loom/actions/workflows/gds.yaml?query=branch%3Acompetition%2Fecho-state)
 
 **[Run Loom in your browser](https://spandan-kumar.github.io/tt-loom/demo/live.html)** · [Design](docs/design.md) · [Instruction set](docs/isa.md) · [Examples](examples) · [Evidence and AI disclosure](docs/verification.md) · [Datasheet](docs/info.md)
 
 Loom lets you invent a protocol after fabrication and program both ends of it on the same chip. Each engine has 64 writable instructions, four outputs and access to all eight inputs. The engines share a clock and exchange bytes through FIFOs. They can talk to each other, bridge two buses, or split packet construction and line coding between them.
 
 This is our design for the [Jane Street protocol emulator challenge](https://tinytapeout.com/competitions/jane-street-tt-protocol-emulator/) on Tiny Tapeout IHP CMOS5L, 8×4 tiles. [The earlier layout passed GDS, precheck and gate simulation](https://github.com/spandan-kumar/tt-loom/actions/runs/52921145982). This branch lets engine A learn a timed response by questioning engine B. Check the badges for this revision.
+
+## Same question, different reply
+
+[Discover a peripheral’s hidden state](docs/history.md). Send 7 clocks, then 12, then 7 again. The middle request silently changes the teacher’s bank. Echo learns that transition and both timing boundaries in hardware. Try the faulty teacher to see the full scan catch a change the fast search missed.
+
+[![Two seven-clock requests get different replies from the teacher and its learned copy](demo/history.png)](docs/history.md)
 
 ## One chip, two engines, no teacher program on the learner
 

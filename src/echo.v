@@ -10,7 +10,9 @@ module loom_echo (
 );
     reg pin_meta, raw_sync;
     reg running, learning, framed, tracking, skew_mode, recovering, healing, builtin_mode;
-    reg cautious, steady, asking, thorough;
+    reg cautious, steady, asking, thorough, memory_mode;
+    wire two_states;
+    wire [11:0] learned_row;
     wire interrogate = chunk == 6'h15;
     wire passive = preset && !interrogate;
     wire probe, cloned, failed;
@@ -33,6 +35,8 @@ module loom_echo (
             running <= preset;
             learning <= passive;
             asking <= preset && interrogate;
+            // A fresh, empty Echo loader (78) before 55 selects state discovery.
+            memory_mode <= preset && interrogate && active && !running && count == 0;
             thorough <= preset && interrogate && client;
             cautious <= preset && careful;
             steady <= preset && careful && chunk[0];
@@ -76,7 +80,8 @@ module loom_echo (
     reg [1:0] symbol;
     reg event_valid, state;
     // The fixed responder emits one three-clock strobe at F+4.
-    wire [13:0] row = asking ? {1'b0,2'b10,symbol[0] ? second_reply : first_reply} :
+    wire [13:0] row = memory_mode ? {learned_row[11],2'b10,learned_row[10:0]} :
+                      asking ? {1'b0,2'b10,symbol[0] ? second_reply : first_reply} :
                       builtin_mode ?
                       {1'b0, symbol[0] ? 2'b10 : 2'b01, 5'd0, 6'd3} :
                       rows[{state,symbol}];
@@ -91,6 +96,8 @@ module loom_echo (
     wire clear_path = !active || clear || !running;
     wire restored, wake, slot, damaged, last;
     query learner(.clk(clk), .clear(clear_path || !asking), .thorough(thorough),
+        .memory_mode(memory_mode), .bank(state), .symbol(symbol[0]),
+        .learned_row(learned_row), .two(two_states),
         .sample(raw_sync), .probe(probe), .locked(cloned), .failed(failed),
         .cut(boundary_width), .first(first_reply), .second(second_reply));
     wire pin_sync = asking ? (cloned && client) : healing ? restored : raw_sync;
@@ -121,7 +128,7 @@ module loom_echo (
         if (clear_path) width <= 0;
         else if (!pin_sync) width <= 0;
         else if (width != (tracking ? 8'd181 : 8'd63)) width <= width + 1'b1;
-        if (clear_path || !framed) begin
+        if (clear_path || (!framed && !memory_mode)) begin
             low_run <= 0;
         end else begin
             if (pin_sync) low_run <= 0;
@@ -166,7 +173,8 @@ module loom_echo (
         else fixed_lock <= ready;
     end
     wire drive = running && ((!learning && !asking) || locked);
-    assign status = asking ? (cloned ? {1'b1,boundary_width} : {5'd0,failed,thorough}) :
+    assign status = memory_mode && cloned && chunk == 1 ? {5'd0,two_states,state} :
+                    asking ? (cloned ? {1'b1,boundary_width} : {5'd0,failed,thorough}) :
                     cautious ? {locked,damaged,flags} : healing ? {locked,damaged,locked ? boundary : {4'd0,fault}} :
                     learning ? (locked ? {1'b1,learned_cut} : {6'd0,fault}) :
                     {1'b1,running,count};
@@ -182,7 +190,7 @@ module loom_echo (
     end endgenerate
 
     always @(posedge clk) begin
-        if (clear_path || !drive || (recovering && wake)) begin
+        if (clear_path || !drive || (recovering && wake) || (memory_mode && low_run >= 128)) begin
             symbol <= 0;
             event_valid <= 0;
             state <= 0;

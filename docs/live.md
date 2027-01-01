@@ -4,6 +4,8 @@
 
 ## Let the engines teach each other
 
+Choose [Echo · discover hidden state](history.md) to see identical requests get different replies before and after a bank switch. The faulty teacher hides an incorrect transition at width 7. The full scan catches it one question later.
+
 Select [Echo · teach one engine with the other](query.md). Search shows the widths that A chose. Compare shows the sampled teacher response beside the replica. The full scan catches the exception at width 7.
 
 ## See what the receiver cannot know
@@ -85,4 +87,4 @@ python3 live/check.py --fresh  # regenerate in memory with Yosys
 python3 live/pack.py           # rebuild demo/live.html after editing
 ```
 
-The full [check](../live/check.py) compares 23 example images with the Python assembler and 324,723 clocks with Icarus. It replays raw host and pad inputs and compares host replies, drive values, output enables and instruction issues. It includes reset, loading, altered payloads and pauses, Echo timing, recovery and synchronization cases, and queue reads. These are finite regression tests. The [cocotb tests](../test/protocols.py) independently check protocol behavior. See [verification](verification.md) for physical results and AI assistance.
+The full [check](../live/check.py) compares 25 example images with the Python assembler and 456,411 clocks with Icarus. It replays raw host and pad inputs and compares host replies, drive values, output enables and instruction issues. It includes reset, loading, altered payloads and pauses, Echo timing, recovery and synchronization cases, and queue reads. These are finite regression tests. The [cocotb tests](../test/protocols.py) independently check protocol behavior. See [verification](verification.md) for physical results and AI assistance.

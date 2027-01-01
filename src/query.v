@@ -73,7 +73,9 @@ module query_plan(
 endmodule
 
 module query(
-    input wire clk, clear, thorough, sample,
+    input wire clk, clear, thorough, sample, memory_mode, bank, symbol,
+    output wire two,
+    output wire [11:0] learned_row,
     output reg probe,
     output wire locked, failed,
     output wire [5:0] cut,
@@ -85,7 +87,12 @@ module query(
     reg seen, done;
     reg [4:0] lo;
     reg [5:0] hi;
-    wire [5:0] question;
+    wire [5:0] simple_question, memory_question, simple_cut, memory_cut;
+    wire simple_locked, simple_failed, memory_locked, memory_failed, fresh;
+    wire [5:0] question = memory_mode ? memory_question : simple_question;
+    assign cut = memory_mode ? memory_cut : simple_cut;
+    assign locked = memory_mode ? memory_locked : simple_locked;
+    assign failed = memory_mode ? memory_failed : simple_failed;
     // Age 0 is the first pad sampling edge after the registered probe
     // falls. Subtract two synchronizer ticks and the four-tick Ribbon base.
     wire [5:0] offset = age[5:0] - 6'd6;
@@ -95,9 +102,13 @@ module query(
                              (!seen && age > 33)) :
                    ((listen && seen && !done && offset - {1'b0,lo} > 31) ||
                     (finish && !done));
-    query_plan plan(.clk(clk), .clear(clear), .thorough(thorough),
-        .valid(finish), .invalid(invalid), .reply({lo,hi}), .question(question),
-        .locked(locked), .failed(failed), .cut(cut), .first(first), .second(second));
+    query_plan plan(.clk(clk), .clear(clear || memory_mode), .thorough(thorough),
+        .valid(finish), .invalid(invalid), .reply({lo,hi}), .question(simple_question),
+        .locked(simple_locked), .failed(simple_failed), .cut(simple_cut), .first(first), .second(second));
+    history memory(.clk(clk), .clear(clear || !memory_mode), .thorough(thorough),
+        .valid(finish), .invalid(invalid), .reply({lo,hi}), .question(memory_question),
+        .locked(memory_locked), .failed(memory_failed), .bank(bank), .symbol(symbol),
+        .fresh(fresh), .two(two), .cut(memory_cut), .row(learned_row));
 
     always @(posedge clk) begin
         if (clear || locked || failed || invalid) begin
@@ -111,7 +122,7 @@ module query(
         end else begin
             age <= age + 1'b1;
             case (phase)
-                QUIET: if (age == 5) begin
+                QUIET: if (age == (memory_mode && fresh ? 7'd127 : 7'd5)) begin
                     age <= 0;
                     phase <= SEND;
                     probe <= 1;

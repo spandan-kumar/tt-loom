@@ -93,6 +93,17 @@ if (!quick) {
       [1, 63, 32, device === 'b' ? 47 : 16]);
     if (device === 'exception' && audit) assert.equal(r.probes.at(-1).width, 7);
   }
+  for (const [device, audit] of [['banks', true], ['banks_exception', false], ['banks_exception', true]]) {
+    const r = run({ query: { device, audit, history: true } }, log);
+    if (device === 'banks_exception' && audit) {
+      assert.equal(r.status, 3);
+      assert.equal(r.probes.at(-2).width, 7);
+      assert.equal(r.tests.length, 0);
+    } else {
+      assert.deepEqual(r.tests.map(t => t.cut), [11, 11, 17, 17, 17, 11, 11, 17]);
+      assert.equal(r.tests.findIndex(t => !t.match), device === 'banks' ? -1 : 3);
+    }
+  }
   const trace = syncStream('twins', 87, 0).runs;
   for (let i = 1; i < 39; i++) assert.deepEqual(syncStream('twins', 87, i).runs, trace);
   for (const [fault, cmd, score] of [
