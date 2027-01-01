@@ -168,25 +168,33 @@ function gradeRecovery(plan, rows) {
 }
 
 // The original labels and edge locations stay outside the host and DUT.
-function syncStream(fault, command) {
+function syncStream(fault, command, erased = 10) {
   const line = [],
+    intended = [],
     frames = [];
-  const delay = command === 92 ? 8 : 4;
+  const delay = command === 88 ? 4 : 8;
   function pulse(l, h) {
     for (let i = 0; i < l; i++) line.push(0);
     for (let i = 0; i < h; i++) line.push(1);
+    for (let i = intended.length; i < line.length; i++) intended.push(line[i]);
     return line.length;
   }
   for (const name of ['Learn', 'Damaged', 'Next packet']) {
     const edit = name === 'Damaged' ? fault : '';
     const start = line.length;
-    pulse(220, 20);
+    pulse(400, 20);
     pulse(50, 55);
     const tests = [];
     for (let i = 0; i < (edit === 'truncate' ? 11 : 40); i++) {
       const short = edit === 'alias' && (i === 10 || i === 11);
-      const high = short ? (i % 2 ? 36 : 10) : i % 2 ? 60 : 16;
-      const end = pulse(short ? 24 : 40, high);
+      const twin = edit === 'twins';
+      const fast = edit === 'fast' && i === 11;
+      const long = twin ? i !== erased && i !== erased + 1 : !fast && i % 2;
+      const high = fault === 'twins' ? (long ? 64 : 12)
+        : short ? (long ? 36 : 10) : fast ? 14 : long ? 60 : 16;
+      const low = short ? 24 : fast ? 30 : 40;
+      const end = pulse(low, high);
+      if ((twin && i === erased + 1) || fast) line.fill(1, end - high - low, end - high);
       if (edit === 'noise') {
         line.fill(1, end - high - 15, end - high - 12);
         line.fill(0, end - high + 7, end - high + 9);
@@ -198,7 +206,7 @@ function syncStream(fault, command) {
         // Replace the original space, leaving the test clock positions intact.
         line.fill(1, end - high - 40, end - high);
       }
-      if (name !== 'Learn') tests.push([line.length + delay, i % 2 ? 4 : 2]);
+      if (name !== 'Learn') tests.push([line.length + delay, long ? 4 : 2]);
     }
     if (edit !== 'truncate') pulse(40, 42);
     frames.push({ name, start, end: line.length, tests });
@@ -208,7 +216,7 @@ function syncStream(fault, command) {
   for (const v of line)
     if (runs.length && runs.at(-1)[1] === v) runs.at(-1)[0]++;
     else runs.push([1, v]);
-  return { runs, frames, command };
+  return { runs, frames, command, intended };
 }
 function syncGrades(plan, rows) {
   return plan.frames.map((f) => {
@@ -222,7 +230,7 @@ function syncGrades(plan, rows) {
       else if (rows[k].out === v) right++;
       else wrong++;
     }
-    const latency = plan.command === 92 ? 8 : 4;
+    const latency = plan.command === 88 ? 4 : 8;
     for (let k = f.start + latency + 1; k <= f.end + latency; k++) {
       if (rows[k].out && !rows[k - 1]?.out && !tests.has(k)) extra++;
     }

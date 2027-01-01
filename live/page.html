@@ -100,8 +100,9 @@ footer{justify-content:space-between;color:#61706e;font-size:12px}
 <label class="echo" hidden>Counter<select id="counter"><option value="89">59 · Independent</option><option value="93">5D · Relative</option></select></label>
 <label class="recovery" hidden>Stream<select id="scenario"><option value="restart">Bad start + swap</option><option value="swap">Clean swap</option><option value="noise">Two outliers</option><option value="limit">Limit · three outliers</option></select></label>
 <label class="recovery" hidden>Policy<select id="policy"><option value="88">58 · Recover</option><option value="89">59 · Freeze</option></select></label>
-<label class="sync" hidden>Damage<select id="damage"><option value="noise">80 noise bursts</option><option value="mark">Missing mark</option><option value="gap">Missing gap</option><option value="truncate">Truncated packet</option><option value="alias">Limit · hidden loss</option></select></label>
-<label class="sync" hidden>Receiver<select id="receiver"><option value="92">5C · Repair</option><option value="88">58 · Unfiltered</option></select></label>
+<label class="sync" hidden>Damage<select id="damage"><option value="noise">80 noise bursts</option><option value="mark">Missing mark</option><option value="gap">Missing gap</option><option value="truncate">Truncated packet</option><option value="alias">Hidden mark loss</option><option value="twins">39 possible messages</option><option value="fast">Limit · faster sender</option></select></label>
+<label id="gapChoice" hidden>Erased gap after<select id="erased"></select></label>
+<label class="sync" hidden>Receiver<select id="receiver"><option value="92">5C · Repair</option><option value="87">57 · Learned limits</option><option value="86">56 · Broad limits</option><option value="88">58 · Unfiltered</option></select></label>
 <span id="status" role="status"></span>
 </div>
 <div id="syncInfo" class="sync" hidden><div id="syncFrames"></div><p id="syncVerdict"></p></div>

@@ -10,6 +10,8 @@ module loom_echo (
 );
     reg pin_meta, raw_sync;
     reg running, learning, framed, tracking, skew_mode, recovering, healing, builtin_mode;
+    reg cautious, steady;
+    wire careful = chunk[5:1] == 5'b01011;
     reg [4:0] count;
     reg [129:0] image;
 
@@ -25,8 +27,10 @@ module loom_echo (
             count <= 0;
             running <= preset;
             learning <= preset;
-            skew_mode <= preset && !chunk[5] && (!chunk[2] || !chunk[0]);
-            healing <= preset && !chunk[5] && chunk[2] && !chunk[0];
+            cautious <= preset && careful;
+            steady <= preset && careful && chunk[0];
+            skew_mode <= preset && !chunk[5] && (careful || !chunk[2] || !chunk[0]);
+            healing <= preset && !chunk[5] && chunk[2] && (careful || !chunk[0]);
             tracking <= preset && !chunk[5];
             recovering <= preset && !chunk[5] && !chunk[0];
             framed <= preset && (chunk[0] || !chunk[5]);
@@ -75,16 +79,16 @@ module loom_echo (
 
     // In framed mode a long low starts a new packet. Exclude the
     // release and acknowledgment highs, then count exactly 40 data highs.
-    reg [7:0] low_run;
+    reg [8:0] low_run;
     wire clear_path = !active || clear || !running;
-    wire restored, wake, slot, damaged;
+    wire restored, wake, slot, damaged, last;
     wire pin_sync = healing ? restored : raw_sync;
     wire fall = !pin_sync && width != 0;
     wire data_slot = !framed || slot;
     repair filter(.clk(clk), .clear(clear_path || !healing), .pin(raw_sync), .clean(restored));
-    framer frame(.clk(clk), .clear(clear_path || !framed), .heal(healing),
+    framer frame(.clk(clk), .clear(clear_path || !framed), .heal(healing), .cautious(cautious),
                  .level(pin_sync), .low_run(low_run), .width(width),
-                 .wake(wake), .slot(slot), .damaged(damaged));
+                 .wake(wake), .slot(slot), .last(last), .damaged(damaged));
 
     // Sample the reference exactly once. Bad cells still consume one slot,
     // but never change the fitted split or advance the response table.
@@ -121,9 +125,15 @@ module loom_echo (
     wire fault = skew_mode ? skew_fault : base_fault;
     wire service, certified;
     wire [4:0] boundary;
-    wire [5:0] learned_cut = recovering ? {1'b0,boundary} : skew_mode ? {1'b0,skew_cut} : base_cut;
+    wire [5:0] learned_cut = cautious ? 6'd12 : recovering ? {1'b0,boundary} : skew_mode ? {1'b0,skew_cut} : base_cut;
     reg fixed_lock;
-    wire locked = recovering ? service : fixed_lock;
+    wire consensus_lock, unanimous;
+    wire [4:0] flags;
+    consensus guard(.clk(clk), .clear(clear_path || !cautious), .wake(wake),
+        .fit(skew_ready), .steady(steady), .start(start), .accepted(accepted),
+        .last(last), .low(low_run[6:0]), .width(width), .q(ticks),
+        .locked(consensus_lock), .allow(unanimous), .flags(flags));
+    wire locked = cautious ? consensus_lock : recovering ? service : fixed_lock;
     // Consume the previous fit on the same edge that clears the fitter.
     recover monitor(
         .clk(clk), .clear(clear_path || !recovering), .wake(wake),
@@ -131,7 +141,7 @@ module loom_echo (
         .cut(skew_cut), .locked(service), .threshold(boundary), .allow(certified)
     );
     // An interrupted first frame never spills training data into the next.
-    wire restart = clear_path || !learning || (wake && framed && (recovering || (!ready && !fault)));
+    wire restart = clear_path || !learning || (wake && framed && (cautious || recovering || (!ready && !fault)));
     skew robust(
         .clk(clk), .clear(restart || !skew_mode), .valid(accepted), .q(ticks),
         .ready(skew_ready), .fault(skew_fault), .cut(skew_cut)
@@ -145,7 +155,7 @@ module loom_echo (
         else fixed_lock <= ready;
     end
     wire drive = running && (!learning || locked);
-    assign status = healing ? {locked,damaged,locked ? boundary : {4'd0,fault}} :
+    assign status = cautious ? {locked,damaged,flags} : healing ? {locked,damaged,locked ? boundary : {4'd0,fault}} :
                     learning ? (locked ? {1'b1,learned_cut} : {6'd0,fault}) :
                     {1'b1,running,count};
 
@@ -172,7 +182,7 @@ module loom_echo (
         end else begin
             // F+2. pin_sync now contains the first low sample.
             // A table may have lost its state. Resume at the next header.
-            event_valid <= recovering ? (certified && (builtin_mode || !damaged)) : accepted;
+            event_valid <= cautious ? unanimous : recovering ? (certified && (builtin_mode || !damaged)) : accepted;
             symbol <= learning ? {1'b0, measured > learned_cut} :
                       (measured <= cut0) ? 0 :
                       (measured <= cut1) ? 1 :

@@ -6,6 +6,8 @@ const mode = $('mode'),
   ctx = wave.getContext('2d');
 const lanes = [0, 1],
   traces = ['#67e9bf', '#ffba80', '#bda6fc', '#91cfff', '#bda6fc', '#fda1c9', '#82e6ed', '#ff978e'];
+for (let i = 0; i < 39; i++) $('erased').add(new Option('Symbol ' + (i + 1), i));
+const syncView = key => key === 'sync' || key === 'consensus';
 for (const [key, p] of Object.entries(presets)) mode.add(new Option(p.title, key));
 for (const i of lanes) {
   const letter = 'AB'[i],
@@ -75,7 +77,7 @@ function message(s, error = false) {
   $('status').classList.toggle('error', error);
 }
 function plotted(r) {
-  return r.level | (r.sample << 8);
+  return r.level | (r.sample << 8) | (r.intended << 9);
 }
 function draw() {
   if (!sim) return;
@@ -110,17 +112,17 @@ function draw() {
   }
   label('CLK', 16, 17, '#9db6c0');
   for (const [j, bit] of channels.entries()) {
-    const color = bit === 8 ? '#f5d77c' : traces[bit],
+    const color = bit === 9 ? '#ffa4bd' : bit === 8 ? '#f5d77c' : traces[bit],
       top = 35 + 48 * j,
       mask = 1 << bit;
     const level = (r) => (plotted(r) >> bit) & 1;
     const y = (r) => top + (level(r) ? 5 : 30);
-    label(bit === 8 ? 'RX' : 'AB'[bit >> 2] + (bit & 3), 16, top + 17, color);
+    label(bit === 9 ? 'TX' : bit === 8 ? 'RX' : 'AB'[bit >> 2] + (bit & 3), 16, top + 17, color);
     if (left > 80) label(presets[mode.value].pins[bit] || 'GPIO', 42, top + 17, '#d1dde1');
     ctx.lineWidth = 1.7;
     for (let k = first, end = first + span; k < end; ) {
       const r = sim.rows[k],
-        drive = bit === 8 || r.oe & mask;
+        drive = bit >= 8 || r.oe & mask;
       let n = k + 1;
       while (n < end && !(((sim.rows[n].oe ^ r.oe) | (plotted(sim.rows[n]) ^ plotted(r))) & mask)) n++;
       if (level(r)) {
@@ -149,7 +151,7 @@ function draw() {
   for (const [j, bit] of channels.entries()) {
     ctx.beginPath();
     ctx.arc(p, 35 + 48 * j + ((plotted(sim.rows[at]) >> bit) & 1 ? 5 : 30), 3.6, 0, Math.PI * 2);
-    ctx.fillStyle = bit === 8 ? '#f5d77c' : traces[bit];
+    ctx.fillStyle = bit === 9 ? '#ffa4bd' : bit === 8 ? '#f5d77c' : traces[bit];
     ctx.fill();
   }
   $('measure').textContent = (presets[mode.value].hz || 40) + ' MHz  ·  ' + span + ' clocks';
@@ -162,7 +164,7 @@ function cursor(n, center = false) {
   slider.value = at;
   const row = sim.rows[at];
   let msg = 'CLK ' + at + '  ·  ';
-  if (mode.value === 'sync') msg += row.damage ? 'Damage flagged' : row.lock ? 'In service' : 'Listening';
+  if (syncView(mode.value)) msg += row.damage ? 'Damage flagged' : row.lock ? 'In service' : 'Listening';
   else if (mode.value === 'recover') msg += row.lock ? 'In service · short through ' + row.cut : 'Listening';
   else if (mode.value === 'echo') msg += row.lock ? 'Locked at ' + row.cut : 'Training';
   else
@@ -237,7 +239,8 @@ function execute() {
     try {
       const key = mode.value,
         spec = snapshot();
-      if (key === 'sync') spec.echo = syncStream($('damage').value, +$('receiver').value);
+      $('gapChoice').hidden = !syncView(key) || $('damage').value !== 'twins';
+      if (syncView(key)) spec.echo = syncStream($('damage').value, +$('receiver').value, +$('erased').value);
       else if (key === 'recover') spec.echo = recovery($('scenario').value, +$('policy').value);
       else if (key === 'echo') spec.echo = { ...teacher($('teacher').value), command: +$('counter').value };
       else spec.input = bytes(spec.external, 1)[0] ?? 0;
@@ -249,8 +252,12 @@ function execute() {
       span = sim.rows.length;
       slider.max = span - 1;
       for (const id of ['csv', 'prev', 'next', 'fit', 'plus', 'minus']) $(id).disabled = false;
-      if (key === 'sync') {
+      if (syncView(key)) {
         channels = [0, 8, 1, 2];
+        if (key === 'consensus') {
+          channels.unshift(9);
+          sim.rows.forEach((row, i) => (row.intended = spec.echo.intended[i] ?? 0));
+        }
         const box = $('syncFrames');
         box.replaceChildren();
         const frames = syncGrades(spec.echo, sim.rows);
@@ -260,9 +267,9 @@ function execute() {
           b.onclick = () => {
             for (const c of box.children) c.setAttribute('aria-pressed', String(c === b));
             const fault = $('damage').value;
-            const n = f.name === 'Next packet' ? 0 : fault === 'truncate' ? 10 : 11;
+            const n = f.name === 'Next packet' ? 0 : fault === 'twins' ? +$('erased').value + 1 : fault === 'truncate' ? 10 : 11;
             span = fault === 'noise' ? 240 : 440;
-            cursor(f.tests[n][0] - 45, true);
+            cursor(f.tests[n][0] - (fault === 'twins' && n ? 40 : 45), true);
             message(
               f.right + ' correct · ' + f.wrong + ' wrong · ' + f.silent + ' silent · ' + f.extra + ' extra',
               f.wrong + f.extra > 0,
@@ -272,12 +279,15 @@ function execute() {
               mark: 'Erasing a mark joins two lows into a 96-clock low.',
               gap: 'Erasing a gap joins two highs into a 116-clock high.',
               truncate: 'Only eleven requests arrive before the next header.',
-              alias: 'The joined low looks legal. The receiver also mistakes the trailer for data.',
+              alias: 'A missing mark creates a 58-clock low. It looks legal but exceeds the learned ceiling of 43.',
+              twins: 'Two 12-clock highs and a lost 40-clock gap look like one 64-clock high. Every visible pulse could hide the pair.',
+              fast: 'A 44-clock symbol breaks the learned 52-clock floor. Two shorts now look exactly like a trained long.',
             };
             $('syncVerdict').textContent =
               f.name === 'Next packet'
                 ? 'The same chip hears a fresh header and forty requests. No host intervention.'
-                : why[fault] + ' The score covers this packet only.';
+                : why[fault] + (spec.echo.command === 86 ? ' Broad limits allow more possible merges.'
+                  : spec.echo.command === 87 ? ' Mode 57 trusts the timing of the first packet.' : '');
           };
           box.append(b);
         }
@@ -373,11 +383,17 @@ function execute() {
 }
 let current;
 function select(reset = false) {
-  if (current && !['echo', 'recover', 'sync'].includes(current) && !reset) drafts.set(current, snapshot());
+  if (current && !['echo', 'recover', 'sync', 'consensus'].includes(current) && !reset) drafts.set(current, snapshot());
   current = mode.value;
   const echo = current === 'echo',
     recoveryMode = current === 'recover',
-    syncMode = current === 'sync';
+    syncMode = syncView(current);
+  $('gapChoice').hidden = true;
+  if (syncMode) {
+    $('damage').value = current === 'sync' ? 'noise' : 'twins';
+    $('receiver').value = current === 'sync' ? '92' : '87';
+    $('erased').value = '10';
+  }
   document.querySelectorAll('.sync').forEach((el) => (el.hidden = !syncMode));
   document.querySelectorAll('.recovery').forEach((el) => (el.hidden = !recoveryMode));
   document.querySelectorAll('.standard').forEach((el) => (el.hidden = echo || recoveryMode || syncMode));
@@ -389,8 +405,7 @@ function select(reset = false) {
     $('counter').value = '89';
     $('scenario').value = 'restart';
     $('policy').value = '88';
-    $('damage').value = 'noise';
-    $('receiver').value = '92';
+
   }
   if (!echo && !recoveryMode && !syncMode) {
     const spec = drafts.get(current) || presetSpec(current);
@@ -409,7 +424,8 @@ function select(reset = false) {
   }
 }
 mode.onchange = () => select();
-$('damage').onchange =
+$('erased').onchange =
+  $('damage').onchange =
   $('receiver').onchange =
   $('scenario').onchange =
   $('policy').onchange =

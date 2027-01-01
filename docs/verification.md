@@ -1,6 +1,6 @@
 # Evidence and limits
 
-The current RTL suite runs 26 tests. [Input repair](sync.md) adds noisy headers, slot erasures and clean reentry. [Autonomous recovery](recovery.md) exercises one-command recovery and response-table reentry. Two other tests exercise [two firmware peers](live.md) using a four-phase handshake and full-duplex SPI. Earlier additions cover [independent timing errors](skew.md), [tracking](tracking.md), [autonomous calibration](calibration.md), [sensor emulation](field.md) and [counterexample replay](relearn.md). The 15-test results below describe [baseline zero](https://github.com/spandan-kumar/tt-loom/tree/baseline-zero).
+The current RTL suite runs 27 tests. [Consensus](consensus.md) checks ambiguous pulses, trailer suppression and a known timing violation. [Input repair](sync.md) adds noisy headers, slot erasures and clean reentry. [Autonomous recovery](recovery.md) exercises one-command recovery and response-table reentry. Two other tests exercise [two firmware peers](live.md) using a four-phase handshake and full-duplex SPI. Earlier additions cover [independent timing errors](skew.md), [tracking](tracking.md), [autonomous calibration](calibration.md), [sensor emulation](field.md) and [counterexample replay](relearn.md). The 15-test results below describe [baseline zero](https://github.com/spandan-kumar/tt-loom/tree/baseline-zero).
 
 The aim is to catch a correct-looking program that puts an edge in the wrong place. The [pin tests](../test/protocols.py) can only touch the Tiny Tapeout interface. They assemble programs, load every nibble over the host bus, interact with the pins and inspect replies. The [boot test](../test/test.py) uses literal words to avoid depending on the assembler.
 
@@ -33,7 +33,7 @@ Both SAT queries return no counterexample. Together they establish FIFO refineme
 
 ## Physical checks
 
-The [synchronization branch](https://github.com/spandan-kumar/tt-loom/actions/workflows/gds.yaml?query=branch%3Acompetition%2Fecho-sync) requires a fresh layout. The local IHP typical-corner mapping estimates 378,062 µm² before placement. The [previous recovery layout](https://github.com/spandan-kumar/tt-loom/actions/runs/52586980855) passed GDS, gate-level tests and precheck at 69cfbad. Its local mapping estimate was 375,234 µm².
+The [consensus branch](https://github.com/spandan-kumar/tt-loom/actions/workflows/gds.yaml?query=branch%3Acompetition%2Fecho-consensus) requires a fresh layout. The local IHP typical-corner mapping estimates 383,479 µm² before placement. The [previous synchronization layout](https://github.com/spandan-kumar/tt-loom/actions/runs/52921145982) passed GDS, gate-level tests and precheck at 92d0e63. Its local mapping estimate was 378,062 µm².
 
 ### Previous skew layout
 

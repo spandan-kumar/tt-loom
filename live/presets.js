@@ -49,6 +49,11 @@ const presets = {
     pins: { 0: 'TX+', 1: 'TX−' },
     hint: 'B produces an ARP request. A launches Manchester half-bits and computes the FCS. Zoom in to see the two-clock half-bits. Edit a byte in B and compare the tail.',
   },
+  consensus: {
+    title: 'Echo · when to stay silent',
+    pins: { 9: 'Intended', 0: 'Wire', 8: 'Sample', 1: 'Short', 2: 'Long' },
+    hint: 'TX shows the intended message. Move the erased gap. All 39 messages look identical on A0. Compare 5C with 57, then try noise or a faster sender to see the cost of trusting the lesson.',
+  },
   sync: {
     title: 'Echo · self-healing sync',
     pins: { 0: 'Wire', 8: 'Sample', 1: 'Short', 2: 'Long' },
@@ -75,6 +80,7 @@ const presets = {
 };
 function presetSpec(key) {
   const p = presets[key];
+  if (key === 'consensus') return { echo: syncStream('twins', 87) };
   if (key === 'sync') return { echo: syncStream('noise', 92) };
   if (key === 'recover') return { echo: recovery('restart', 88) };
   if (key === 'echo') return { echo: { ...teacher('slip'), command: 89 } };

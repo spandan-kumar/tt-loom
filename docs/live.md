@@ -2,6 +2,10 @@
 
 [Open the workbench](https://spandan-kumar.github.io/tt-loom/demo/live.html) or save [the single HTML file](../demo/live.html) and open it locally. Assembly, simulation and downloads work offline. Only the documentation links need a network connection.
 
+## See what the receiver cannot know
+
+Choose [Echo · when to stay silent](consensus.md). TX shows the intended levels before the fault. A0 is the sampled external input. Only A0 goes into the chip. Change the erased gap and compare modes 5C, 56 and 57.
+
 ## A new protocol in a few lines
 
 Select **New program**. Enter this on A to generate a repeating signal.
@@ -77,4 +81,4 @@ python3 live/check.py --fresh  # regenerate in memory with Yosys
 python3 live/pack.py           # rebuild demo/live.html after editing
 ```
 
-The full [check](../live/check.py) compares 21 example images with the Python assembler and 219,121 clocks with Icarus. It replays raw host and pad inputs and compares host replies, drive values, output enables and instruction issues. It includes reset, loading, altered payloads and pauses, Echo timing, recovery and synchronization cases, and queue reads. These are finite regression tests. The [cocotb tests](../test/protocols.py) independently check protocol behavior. See [verification](verification.md) for physical results and AI assistance.
+The full [check](../live/check.py) compares 21 example images with the Python assembler and 305,687 clocks with Icarus. It replays raw host and pad inputs and compares host replies, drive values, output enables and instruction issues. It includes reset, loading, altered payloads and pauses, Echo timing, recovery and synchronization cases, and queue reads. These are finite regression tests. The [cocotb tests](../test/protocols.py) independently check protocol behavior. See [verification](verification.md) for physical results and AI assistance.

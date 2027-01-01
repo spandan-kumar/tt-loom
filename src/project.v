@@ -17,7 +17,8 @@ module tt_um_spandan_loom (
     // 59/5b tolerate independent timing errors on both pulse halves.
     // 58/5a monitor subsequent frames and recover without the host.
     // 5c/5e add edge repair and qualified frame acquisition.
-    wire preset = rst_n && ena && access && (payload[6:1] == 6'h3e || payload[6:1] == 6'h2e || payload[6:1] == 6'h2c);
+    // 56/57 require agreement under broad or learned timing limits.
+    wire preset = rst_n && ena && access && (payload[6:1] == 6'h2b || payload[6:1] == 6'h3e || payload[6:1] == 6'h2e || payload[6:1] == 6'h2c);
     wire teach = access && (payload[6:1] == 6'h3f || payload[6:1] == 6'h2f || payload[6:1] == 6'h2d);
     wire enter = preset || (access && (payload == 7'h78 || payload == 7'h7b));
     wire leave = access && payload == 7'h7a;

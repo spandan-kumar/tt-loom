@@ -81,7 +81,15 @@ if (!quick) {
         assert.equal(r.rows[t + 3].out, 0);
       }
   }
+  const trace = syncStream('twins', 87, 0).runs;
+  for (let i = 1; i < 39; i++) assert.deepEqual(syncStream('twins', 87, i).runs, trace);
   for (const [fault, cmd, score] of [
+    ['twins', 87, [0, 0, 40, 0]],
+    ['twins', 92, [38, 1, 1, 1]],
+    ['alias', 87, [38, 0, 2, 0]],
+    ['fast', 87, [38, 1, 1, 1]],
+    ['fast', 86, [19, 0, 21, 0]],
+    ['noise', 87, [40, 0, 0, 0]],
     ['noise', 92, [40, 0, 0, 0]],
     ['noise', 88, [0, 0, 40, 0]],
     ['mark', 92, [38, 0, 2, 0]],
@@ -95,7 +103,7 @@ if (!quick) {
       r = run({ echo }, log);
     const stats = syncGrades(echo, r.rows).map((f) => [f.right, f.wrong, f.silent, f.extra]);
     assert.deepEqual(stats[1], score, fault);
-    assert.deepEqual(stats[2], [40, 0, 0, 0]);
+    assert.deepEqual(stats[2], cmd === 86 || (cmd === 87 && fault === 'twins') ? [20, 0, 20, 0] : [40, 0, 0, 0]);
   }
   const hw = bench(log);
   hw.cmd(120);

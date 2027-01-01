@@ -6,6 +6,8 @@ A launch sets four pin levels and enables on the same clock. It can apply an XOR
 
 The repository includes the assembler, a Python host, example programs and a waveform viewer. Open demo/live.html offline to edit programs, inspect pin timing and export binaries. Try rails_a and rails_b together to exchange a byte using per-bit acknowledgements, or spi_pair and spi_target to exchange bytes in both directions. The programming manual is in docs/isa.md.
 
+Send 56 hex for conservative replies or 57 for limits learned from a clean lesson. Allow 352 low clocks before each header. Both modes withhold uncertain strobes. Mode 57 relies on future symbols lasting at least the shortest training symbol minus four clocks, clamped to 27 through 127, and lows no longer than the longest training low plus three clocks. A faster device can defeat it.
+
 Send 5c hex for input repair. Keep A0 low for 160 clocks or more. Follow with 20 high, 50 low and 55 high, then 40 symbols. Subsequent packets receive replies eight clocks after the corresponding falling edges. Detected merged symbols cost two slots. Command 5e selects this mode for a loaded table. See docs/sync.md for timing assumptions and omissions.
 
 Send 58 hex to teach Echo with automatic recovery. An accepted 40-symbol lesson enables replies at the next frame. Each new frame supplies fresh evidence for disputed symbols. Leave A0 low for at least 192 clocks between frames and send two header pulses before the data. See docs/recovery.md for response eligibility and deliberate omissions.

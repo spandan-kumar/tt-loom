@@ -36,7 +36,7 @@ def prove():
                 rtl.replace("endmodule", harness + "\nendmodule")
             )
             for name, args in tests.items():
-                opts = "-set heal 1 " if module == "framer" else ""
+                opts = "-set heal 1 -set cautious 0 " if module == "framer" else ""
                 script = f"read_verilog -formal -sv dut.v; prep -top {module}; opt; sat -verify {opts}{args}"
                 p = subprocess.run(
                     ["yosys", "-p", script],

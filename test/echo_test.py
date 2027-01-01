@@ -603,3 +603,64 @@ async def resync(d):
         await bus.cmd(0x7a)
         await bus.tick()
         assert not int(d.uio_oe.value)
+
+
+@cocotb.test()
+async def consensus(d):
+    """One pin, no timing labels. Compare broad and lesson-bounded abstention."""
+    bus = Bus(d)
+    await bus.reset()
+    for mode in (0x56, 0x57):
+        steady = mode == 0x57
+        d.uio_in.value = 0
+        await bus.cmd(mode)
+        for fault in ("reject", "learn", "clean", "mark", "gap", "hidden",
+                      "fast", "breach", "again"):
+            wave = [0]*352 + [1]*20 + [0]*50 + [1]*55
+            expected = []
+            for i in range(40):
+                bit = 0 if fault == "reject" else i % 2
+                low, high = 40, 60 if bit else 16
+                if fault == "hidden" and i in (10, 11):
+                    low, high = 24, 36 if bit else 10
+                if fault == "fast" and i == 11:
+                    low, high, bit = 30, 14, 0
+                if fault == "breach" and i == 10:
+                    low, high = 24, 10
+                gap = fault in ("gap", "fast") and i == 11
+                mark = fault in ("mark", "hidden") and i == 10
+                wave.extend([int(gap)]*low + [int(not mark)]*high)
+                if fault in ("reject", "learn") or gap or mark or (fault in ("gap", "fast") and i == 10):
+                    continue
+                if fault in ("mark", "gap", "hidden") and i == 11:
+                    continue
+                if fault == "breach" and steady and i >= 10:
+                    continue
+                if bit and not steady:
+                    continue
+                expected.append((len(wave)+8, 2 << bit))
+            if fault == "fast" and steady:
+                # An out-of-contract 44-clock second symbol can turn two
+                # shorts into the exact trained long. Keep this falsifier.
+                expected.append((352+20+50+55 + 5*156 + 100 + 8, 4))
+                expected.append((len(wave) + 82 + 8, 4))
+            wave.extend([0]*40 + [1]*42 + [0]*32)
+            want = [0]*len(wave)
+            for pos, lane in expected:
+                want[pos:pos+3] = [lane]*3
+            for t, level in enumerate(wave):
+                d.uio_in.value = level
+                await bus.tick()
+                assert int(d.uio_out.value) == want[t], (mode, fault, t, want[t])
+                if want[t]:
+                    assert int(d.uio_oe.value) == 6
+            flags = await bus.cmd(0)
+            assert bool(flags & 64) == (fault not in ("reject", "learn"))
+            assert bool(flags & 1) == steady
+            if steady and fault == "breach":
+                assert flags & 16
+            if fault == "again":
+                assert flags == (65 if steady else 74), flags
+        await bus.cmd(0x7a)
+        await bus.tick()
+        assert not int(d.uio_oe.value)
