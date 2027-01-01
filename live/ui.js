@@ -77,7 +77,7 @@ function message(s, error = false) {
   $('status').classList.toggle('error', error);
 }
 function plotted(r) {
-  return r.level | (r.sample << 8) | (r.intended << 9);
+  return r.level | ((sim.vigil ? (r.oe >> 2) & 1 : r.sample) << 8) | (r.intended << 9);
 }
 function draw() {
   if (!sim) return;
@@ -117,7 +117,7 @@ function draw() {
       mask = 1 << bit;
     const level = (r) => (plotted(r) >> bit) & 1;
     const y = (r) => top + (level(r) ? 5 : 30);
-    label(bit === 9 ? 'TX' : bit === 8 ? 'RX' : 'AB'[bit >> 2] + (bit & 3), 16, top + 17, color);
+    label(bit === 9 ? 'TX' : bit === 8 ? (sim.vigil ? 'OE' : 'RX') : 'AB'[bit >> 2] + (bit & 3), 16, top + 17, color);
     if (left > 80) label(presets[mode.value].pins[bit] || 'GPIO', 42, top + 17, '#d1dde1');
     ctx.lineWidth = 1.7;
     for (let k = first, end = first + span; k < end; ) {
@@ -164,7 +164,8 @@ function cursor(n, center = false) {
   slider.value = at;
   const row = sim.rows[at];
   let msg = 'CLK ' + at + '  ·  ';
-  if (sim.history && sim.locked && at >= sim.cost) msg += 'Bank ' + row.bank + ' · cut ' + row.cut;
+  if (sim.vigil && sim.stop >= 0 && at >= sim.stop) msg += 'Outputs released';
+  else if (sim.history && sim.locked && at >= sim.cost) msg += 'Bank ' + row.bank + ' · cut ' + row.cut;
   else if (mode.value === 'query' || sim.history) msg += at < sim.cost ? 'Asking the teacher' : sim.locked ? 'Serving requests' : 'Rejected';
   else if (syncView(mode.value)) msg += row.damage ? 'Damage flagged' : row.lock ? 'In service' : 'Listening';
   else if (mode.value === 'recover') msg += row.lock ? 'In service · short through ' + row.cut : 'Listening';
@@ -237,7 +238,7 @@ function showQuery() {
   const cuts = [...new Set(tests.map(t => t.cut))];
   const text = locked ? (history ? 'Cuts ' + cuts.join(' / ') : 'Cut ' + (status & 63)) + ' · ' + (tests.length - missed) + '/' + tests.length + ' matched'
                       : 'Rejected · replica released';
-  message(probes.length + (probes.length === 1 ? ' probe · ' : ' probes · ') + text, missed > 0 || !locked);
+  if (!sim.vigil) message(probes.length + (probes.length === 1 ? ' probe · ' : ' probes · ') + text, missed > 0 || !locked);
   const box = $('probeList');
   box.replaceChildren();
   const choose = (b, start, duration, caption) => {
@@ -252,6 +253,36 @@ function showQuery() {
     b.onclick = () => choose(b, start, duration, caption);
     box.append(b);
     return b;
+  }
+  if (sim.vigil) {
+    const { stop, count } = sim;
+    const summary = !locked ? 'Rejected before service' : stop >= 0 ?
+      'Stopped on request ' + count : count + ' requests verified';
+    message(probes.length + ' probes · ' + summary, !locked || stop >= 0);
+    const last = probes.at(-1);
+    if (!locked) {
+      add('Rejected', last.start, 280,
+        'The full scan found a silent switch at width 7. The replica stayed disabled.').click();
+      return;
+    }
+    const word = probes.slice(-38);
+    const duration = last.start + last.width - word[0].start + 140;
+    add('38 probes', word[0].start + Math.floor(duration / 2), duration,
+      'This final sequence uses 38 requests without resetting the teacher. The learner extended the test because the prefix repeats.');
+    add('Start service', cost, 340, 'Both sides return to bank 0 before A2 turns on. A3 now forwards client requests to B.');
+    const steady = add('Compare', tests[1].start, 230,
+      'A3 forwards the client pulse. The teacher comes back two clocks after the replica. The hardware aligns them before comparing.');
+    if (stop < 0) {
+      steady.click();
+    } else {
+      add('Silent switch', tests[2].start + 12, 99,
+        'The third reply still matches. B has silently returned to bank 0, while A stays in bank 1.');
+      add('Disagreement', stop, 126,
+        'B replies earlier than predicted. The monitor releases A2 and A3 when the synchronized mismatch arrives. OE shows whether A2 is enabled.').click();
+      add('After stop', tests[5].start, 225,
+        'New client pulses still arrive, but the replica and forwarding pins stay released until rearmed.');
+    }
+    return;
   }
   const fast = probes.slice(0, 10);
   const endpoint = probes[probes.length - 1];
@@ -298,7 +329,7 @@ function execute() {
       const key = mode.value,
         spec = snapshot();
       $('gapChoice').hidden = !syncView(key) || $('damage').value !== 'twins';
-      if (key === 'history') spec.query = { history: true, device: $('bankPeer').value, audit: $('depth').value === 'all' };
+      if (key === 'history' || key === 'vigil') spec.query = { history: true, vigil: key === 'vigil', device: $('bankPeer').value, audit: $('depth').value === 'all' };
       else if (key === 'query') spec.query = { device: $('peer').value, audit: $('depth').value === 'all' };
       else if (syncView(key)) spec.echo = syncStream($('damage').value, +$('receiver').value, +$('erased').value);
       else if (key === 'recover') spec.echo = recovery($('scenario').value, +$('policy').value);
@@ -312,8 +343,8 @@ function execute() {
       span = sim.rows.length;
       slider.max = span - 1;
       for (const id of ['csv', 'prev', 'next', 'fit', 'plus', 'minus']) $(id).disabled = false;
-      if (key === 'query' || key === 'history') {
-        channels = [3, 0, 1, 2];
+      if (spec.query) {
+        channels = sim.vigil ? [1, 3, 0, 2, 8] : [3, 0, 1, 2];
         showQuery();
       } else if (syncView(key)) {
         channels = [0, 8, 1, 2];
@@ -446,9 +477,13 @@ function execute() {
 }
 let current;
 function select(reset = false) {
-  if (current && !['echo', 'recover', 'sync', 'consensus', 'query', 'history'].includes(current) && !reset) drafts.set(current, snapshot());
+  if (current && !['echo', 'recover', 'sync', 'consensus', 'query', 'history', 'vigil'].includes(current) && !reset) drafts.set(current, snapshot());
+  if (current !== mode.value && ['vigil', 'history', 'query'].includes(mode.value)) {
+    $('bankPeer').value = mode.value === 'vigil' ? 'banks_exception' : 'banks';
+    $('depth').value = 'fast';
+  }
   current = mode.value;
-  const querying = current === 'query' || current === 'history',
+  const querying = ['query', 'history', 'vigil'].includes(current),
     echo = current === 'echo',
     recoveryMode = current === 'recover',
     syncMode = syncView(current);
@@ -460,7 +495,7 @@ function select(reset = false) {
   }
   document.querySelectorAll('.query').forEach((el) => (el.hidden = !querying));
   $('peer').parentElement.hidden = current !== 'query';
-  $('bankLabel').hidden = current !== 'history';
+  $('bankLabel').hidden = !['history', 'vigil'].includes(current);
   document.querySelectorAll('.sync').forEach((el) => (el.hidden = !syncMode));
   document.querySelectorAll('.recovery').forEach((el) => (el.hidden = !recoveryMode));
   document.querySelectorAll('.standard').forEach((el) => (el.hidden = querying || echo || recoveryMode || syncMode));
@@ -469,7 +504,7 @@ function select(reset = false) {
   if (reset) {
     drafts.delete(current);
     $('peer').value = 'a';
-    $('bankPeer').value = 'banks';
+    $('bankPeer').value = current === 'vigil' ? 'banks_exception' : 'banks';
     $('depth').value = 'fast';
     $('teacher').value = 'slip';
     $('counter').value = '89';

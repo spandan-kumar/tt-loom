@@ -49,6 +49,11 @@ const presets = {
     pins: { 0: 'TX+', 1: 'TX−' },
     hint: 'B produces an ARP request. A launches Manchester half-bits and computes the FCS. Zoom in to see the two-clock half-bits. Edit a byte in B and compare the tail.',
   },
+  vigil: {
+    title: 'Echo · verify live replies',
+    pins: { 1: 'Client', 3: 'Forward', 0: 'Teacher', 2: 'Replica', 8: 'Enabled' },
+    hint: 'The faulty teacher changes banks on request 3. Watch the output enable fall on request 4. Choose Two banks for the clean run or use the full scan to catch the fault before service.',
+  },
   history: {
     title: 'Echo · discover hidden state',
     pins: { 3: 'Probe', 0: 'Teacher', 1: 'Client', 2: 'Replica' },
@@ -90,6 +95,7 @@ const presets = {
 };
 function presetSpec(key) {
   const p = presets[key];
+  if (key === 'vigil') return { query: { history: true, vigil: true, device: 'banks_exception', audit: false } };
   if (key === 'history') return { query: { history: true, device: 'banks', audit: false } };
   if (key === 'query') return { query: { device: 'a', audit: false } };
   if (key === 'consensus') return { echo: syncStream('twins', 87) };

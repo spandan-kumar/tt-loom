@@ -16,7 +16,7 @@ def compare(lib, quick):
         path = Path(tmp) / "check.cjs"
         path.write_text(lib + "\n" + (HERE / "check.js").read_text())
         output = subprocess.check_output(
-            ["node", path] + (["--quick"] if quick else []), text=True, timeout=90
+            ["node", path] + (["--quick"] if quick else []), text=True, timeout=180
         )
         data = json.loads(output)
         if data["images"] != {k: assemble(v) for k, v in sources().items()}:
@@ -37,7 +37,7 @@ def compare(lib, quick):
             check=True,
         )
         p = subprocess.run(
-            ["vvp", exe], input=vectors, text=True, capture_output=True, timeout=60
+            ["vvp", exe], input=vectors, text=True, capture_output=True, timeout=120
         )
         expected = "matched " + str(len(data["log"]))
         if p.returncode or expected not in p.stdout.splitlines() or p.stderr:

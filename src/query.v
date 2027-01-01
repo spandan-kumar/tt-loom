@@ -73,7 +73,7 @@ module query_plan(
 endmodule
 
 module query(
-    input wire clk, clear, thorough, sample, memory_mode, bank, symbol,
+    input wire clk, clear, thorough, sample, memory_mode, vigil, bank, symbol,
     output wire two,
     output wire [11:0] learned_row,
     output reg probe,
@@ -105,7 +105,7 @@ module query(
     query_plan plan(.clk(clk), .clear(clear || memory_mode), .thorough(thorough),
         .valid(finish), .invalid(invalid), .reply({lo,hi}), .question(simple_question),
         .locked(simple_locked), .failed(simple_failed), .cut(simple_cut), .first(first), .second(second));
-    history memory(.clk(clk), .clear(clear || !memory_mode), .thorough(thorough),
+    history memory(.clk(clk), .vigil(vigil), .clear(clear || !memory_mode), .thorough(thorough),
         .valid(finish), .invalid(invalid), .reply({lo,hi}), .question(memory_question),
         .locked(memory_locked), .failed(memory_failed), .bank(bank), .symbol(symbol),
         .fresh(fresh), .two(two), .cut(memory_cut), .row(learned_row));

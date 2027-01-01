@@ -1,7 +1,7 @@
     // Combinational guards name the preconditions for a single planner step.
     (* keep *) wire initial_ok = phase == BASE && !two && fresh && question == 1 && !target;
     (* keep *) wire running = !locked && !failed;
-    (* keep *) wire too_soon = !locked && !(phase == CHECK && part == 3 && word_id == 15);
+    (* keep *) wire too_soon = !locked && !(phase == CHECK && (vigil ? tail == 10 : part == 3) && word_id == 15);
     (* keep *) wire wrong_word = phase == CHECK && reply != check_row[10:0];
     (* keep *) wire wrong_access = phase == LEARN && prefix && reply != (access ? root1 : root0);
     wire final_answer = phase == LEARN && !prefix && !(measure && two);

@@ -57,7 +57,7 @@ module tt_um_spandan_loom (
     loom_echo echo (
         .clk(clk), .active(active && echo_mode), .clear(enter || leave),
         .write(echo_write), .arm(arm), .preset(preset), .teach(teach), .chunk(payload[5:0]),
-        .client(pins[1]), .source(loopback ? uio_out[4] : uio_in[0]),
+        .watch(loopback), .client(pins[1]), .source(loopback ? uio_out[4] : uio_in[0]),
         .out(echo_out), .oe(echo_oe), .status(echo_status)
     );
 

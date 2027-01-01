@@ -33,6 +33,7 @@ jobs:
           python formal/consensus.py
           python formal/query.py
           python formal/history.py
+          python formal/vigil.py
           python -m unittest discover -s test -p test_tools.py
 
       - name: Compare the published browser chip with RTL

@@ -242,12 +242,12 @@ function syncGrades(plan, rows) {
 // Both sides execute in the same flattened RTL. Only pad wiring and
 // the held-out client stream live in JS. A sees neither program nor cut.
 function questionPeer(hw, rows, query) {
-  const { device, audit, history } = query;
+  const { device, audit, history, vigil } = query;
   const image = assemble(history ? examples[device] : device === 'exception' ? examples.exception :
     examples.teacher.replace('limit_lo 11', 'limit_lo ' + (device === 'b' ? 41 : 11)));
   hw.load(image, [], 1);
   hw.cmd(82);
-  if (history) hw.cmd(120);
+  if (history) hw.cmd(vigil ? 123 : 120);
   hw.cmd(85, audit ? 2 : 0);
   let prev = 0;
   const probes = [], tests = [];
@@ -258,7 +258,7 @@ function questionPeer(hw, rows, query) {
     return r;
   }
   let start = -1, locked = false;
-  const budget = history ? 90000 : 11000;
+  const budget = vigil ? 180000 : history ? 90000 : 11000;
   for (let i = 0; i < budget; i++) {
     const r = tick((prev & 8) << 2);
     if (r.out & 8) {
@@ -274,6 +274,22 @@ function questionPeer(hw, rows, query) {
     if (i === budget - 1) throw Error('Training timed out');
   }
   const cost = rows.length;
+  if (vigil) {
+    let stop = -1;
+    if (locked) {
+      for (const width of [7, 12, 7, 7, 18, 7, 63, 1]) {
+        const start = rows.length;
+        for (let i = 0; i < width + 74; i++) {
+          const r = tick(((prev & 8) << 2) | (i < width ? 2 : 0));
+          if (stop < 0 && !(r.oe & 4)) stop = rows.length - 1;
+        }
+        tests.push({ start, width });
+      }
+    }
+    const status = hw.cmd(0), count = hw.cmd(2);
+    return { rows, images: [[], image], results: [[], []], status, probes, cost, tests,
+      locked, history, vigil, stop, count };
+  }
   for (let i = 0; i < (history ? 180 : 16); i++) tick(0);
   if (locked) {
     for (const n of history ? [7, 12, 7, 7, 18, 7, 63, 1] : [7, 11, 12, 32, 41, 42, 1, 63]) {

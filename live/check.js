@@ -23,6 +23,13 @@ for (const key of Object.keys(presets)) {
   const spec = presetSpec(key);
   const r = run(spec, log);
   results[key] = r.results;
+  if (key === 'vigil') {
+    assert.equal(r.count, 4);
+    assert.equal(r.status, 5);
+    assert.equal(r.stop, r.tests[3].start + 7 + 12);
+    assert(r.rows.slice(r.stop).every(x => (x.oe & 15) === 0));
+    assert(r.rows.slice(r.cost, r.stop).every(x => (x.oe & 15) === 12));
+  }
   assert(!r.rows.some((x) => x.afault || x.bfault), key);
   if (key === 'pair') assert.deepEqual(r.results, [[0x69], [0xd2]]);
   if (key === 'rails') assert.deepEqual(r.results, [[0x33], [0x96]]);
@@ -104,6 +111,12 @@ if (!quick) {
       assert.equal(r.tests.findIndex(t => !t.match), device === 'banks' ? -1 : 3);
     }
   }
+  const healthy = run({query: {history: true, vigil: true, device: 'banks', audit: false}}, log);
+  assert.equal(healthy.count, 8);
+  assert.equal(healthy.stop, -1);
+  assert.equal(healthy.status, 81);
+  for (let i = healthy.cost + 2; i < healthy.rows.length; i++)
+    assert.equal(healthy.rows[i].input & 1, (healthy.rows[i-2].out >> 2) & 1);
   const trace = syncStream('twins', 87, 0).runs;
   for (let i = 1; i < 39; i++) assert.deepEqual(syncStream('twins', 87, i).runs, trace);
   for (const [fault, cmd, score] of [

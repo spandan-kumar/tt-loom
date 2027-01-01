@@ -3,24 +3,27 @@
 `default_nettype none
 // Shares synchronized host command strobes with Loom.
 module loom_echo (
-    input wire clk, active, clear, write, arm, preset, teach, source, client,
+    input wire clk, active, clear, write, arm, preset, teach, source, client, watch,
     input wire [5:0] chunk,
     output wire [3:0] out, oe,
     output wire [6:0] status
 );
     reg pin_meta, raw_sync;
     reg running, learning, framed, tracking, skew_mode, recovering, healing, builtin_mode;
-    reg cautious, steady, asking, thorough, memory_mode;
+    reg cautious, steady, asking, thorough, memory_mode, vigil;
     wire two_states;
     wire [11:0] learned_row;
     wire interrogate = chunk == 6'h15;
     wire passive = preset && !interrogate;
-    wire probe, cloned, failed;
+    wire probe, cloned, learned, failed, monitoring, alarm;
+    wire [1:0] cause;
+    wire [5:0] served;
     wire [5:0] boundary_width;
     wire [10:0] first_reply, second_reply;
     wire careful = chunk[5:1] == 5'b01011;
     reg [4:0] count;
     reg [129:0] image;
+    wire empty_loader = preset && interrogate && active && !running && count == 0;
 
     always @(posedge clk) begin
         if (!active || clear) {pin_meta,raw_sync} <= 0;
@@ -36,7 +39,9 @@ module loom_echo (
             learning <= passive;
             asking <= preset && interrogate;
             // A fresh, empty Echo loader (78) before 55 selects state discovery.
-            memory_mode <= preset && interrogate && active && !running && count == 0;
+            memory_mode <= empty_loader;
+            // 7B leaves loopback asserted until the 55 command edge.
+            vigil <= empty_loader && watch;
             thorough <= preset && interrogate && client;
             cautious <= preset && careful;
             steady <= preset && careful && chunk[0];
@@ -96,10 +101,11 @@ module loom_echo (
     wire clear_path = !active || clear || !running;
     wire restored, wake, slot, damaged, last;
     query learner(.clk(clk), .clear(clear_path || !asking), .thorough(thorough),
-        .memory_mode(memory_mode), .bank(state), .symbol(symbol[0]),
+        .memory_mode(memory_mode), .vigil(vigil), .bank(state), .symbol(symbol[0]),
         .learned_row(learned_row), .two(two_states),
-        .sample(raw_sync), .probe(probe), .locked(cloned), .failed(failed),
+        .sample(raw_sync), .probe(probe), .locked(learned), .failed(failed),
         .cut(boundary_width), .first(first_reply), .second(second_reply));
+    assign cloned = learned && (!vigil || monitoring);
     wire pin_sync = asking ? (cloned && client) : healing ? restored : raw_sync;
     wire fall = !pin_sync && width != 0;
     wire data_slot = !framed || slot;
@@ -122,6 +128,11 @@ module loom_echo (
     wire [5:0] measured = skew_mode ? {1'b0,ticks} : tracking ? relative : width[5:0];
     wire accepted = fall && data_slot &&
                     (!tracking || (!invalid_ref && width >= 6 && width <= 180));
+    vigil_monitor supervisor(
+        .clk(clk), .clear(clear_path || !vigil || !learned),
+        .sample(raw_sync), .client(client), .predicted(ribbon1[0]), .request(accepted),
+        .ready(monitoring), .fault(alarm), .cause(cause), .count(served)
+    );
     always @(posedge clk) begin
         if (clear_path || !tracking) invalid_ref <= 0;
         else if (start) invalid_ref <= low_run < 16 || low_run > 120;
@@ -173,7 +184,9 @@ module loom_echo (
         else fixed_lock <= ready;
     end
     wire drive = running && ((!learning && !asking) || locked);
-    assign status = memory_mode && cloned && chunk == 1 ? {5'd0,two_states,state} :
+    assign status = vigil && chunk == 2 ? {1'b0,served} :
+                    vigil && alarm ? {5'd1,cause} :
+                    memory_mode && cloned && chunk == 1 ? {5'd0,two_states,state} :
                     asking ? (cloned ? {1'b1,boundary_width} : {5'd0,failed,thorough}) :
                     cautious ? {locked,damaged,flags} : healing ? {locked,damaged,locked ? boundary : {4'd0,fault}} :
                     learning ? (locked ? {1'b1,learned_cut} : {6'd0,fault}) :
@@ -220,8 +233,8 @@ module loom_echo (
         end
     end
 
-    assign out = {asking && probe,ribbon1[0],ribbon0[0],1'b0};
-    assign oe = asking ? (active && !failed ? {1'b1,cloned,2'b00} : 4'h0) :
+    assign out = {asking && (probe || (vigil && cloned && client)),ribbon1[0],ribbon0[0],1'b0};
+    assign oe = asking ? (active && !failed && !(vigil && alarm) ? {1'b1,cloned,2'b00} : 4'h0) :
                 (active && drive) ? 4'h6 : 0;
 endmodule
 `default_nettype wire
