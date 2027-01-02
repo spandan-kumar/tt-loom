@@ -3,7 +3,7 @@
 [![RTL and formal](https://github.com/spandan-kumar/tt-loom/actions/workflows/test.yaml/badge.svg?branch=competition%2Fecho-closure)](https://github.com/spandan-kumar/tt-loom/actions/workflows/test.yaml)
 [![Tiny Tapeout](https://github.com/spandan-kumar/tt-loom/actions/workflows/gds.yaml/badge.svg?branch=competition%2Fecho-closure)](https://github.com/spandan-kumar/tt-loom/actions/workflows/gds.yaml?query=branch%3Acompetition%2Fecho-closure)
 
-**[Read the competition write-up](docs/review.md)** · [Try an unseen bus](https://spandan-kumar.github.io/tt-loom/demo/blind.html) · [Program both engines](https://spandan-kumar.github.io/tt-loom/demo/live.html) · [Inspect the layout](https://gds-viewer.tinytapeout.com/?pdk=ihp-sg13cmos5l&model=https%3A%2F%2Fspandan-kumar.github.io%2Ftt-loom%2Ftinytapeout.oas)
+**[Read the competition write-up](docs/review.md)** · [Run the FPGA demo](fpga/README.md) · [Try an unseen bus](https://spandan-kumar.github.io/tt-loom/demo/blind.html) · [Program both engines](https://spandan-kumar.github.io/tt-loom/demo/live.html) · [Inspect the layout](https://gds-viewer.tinytapeout.com/?pdk=ihp-sg13cmos5l&model=https%3A%2F%2Fspandan-kumar.github.io%2Ftt-loom%2Ftinytapeout.oas)
 
 Loom is a programmable protocol emulator for the [Jane Street Tiny Tapeout challenge](https://tinytapeout.com/competitions/jane-street-tt-protocol-emulator/). Two engines share a clock, observe all eight pins and exchange bytes through queues. Each has 64 writable instructions and four outputs. Load one pair of programs to send an Ethernet frame, another to bridge UART to SPI, or write a protocol that did not exist when the hardware was designed.
 
@@ -19,7 +19,7 @@ We froze the RTL, then asked three AI agents to invent protocols and three other
 
 [Revision c14394c](https://github.com/spandan-kumar/tt-loom/tree/c14394c87958177553bda9a25e23ddc76c7b38e0) fits 8×4 Tiny Tapeout IHP CMOS5L tiles. [Layout, precheck and 41 gate tests passed](https://github.com/spandan-kumar/tt-loom/actions/runs/53310362172). The [replay](https://github.com/spandan-kumar/tt-loom/actions/runs/53327072831) passed all 41 again. Fanout violations fell from 17 to zero at all three corners. Worst setup and hold slack at 40 MHz were +11.277 ns and +0.097 ns. These are pre-silicon results.
 
-This branch adds the review guide and checks. The badges track the hardware branch. [Compare this checkout to the build](verification/review/README.md) · [Architecture](docs/design.md) · [ISA](docs/isa.md) · [Examples](examples) · [Verification and AI disclosure](docs/verification.md) · [Datasheet](docs/info.md)
+This branch adds the review guide, checks and a standalone ULX3S fixture. The badges track the hardware branch. [Compare this checkout to the build](verification/review/README.md) · [Architecture](docs/design.md) · [ISA](docs/isa.md) · [Examples](examples) · [Verification and AI disclosure](docs/verification.md) · [Datasheet](docs/info.md)
 
 ## Try to break the link
 
