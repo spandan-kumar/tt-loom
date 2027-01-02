@@ -57,7 +57,7 @@ function run(spec, log) {
   const hw = bench(log),
     rows = [],
     images = [];
-  if (spec.recall) return recoveryTrial(hw, rows, spec.recall);
+  if (spec.recall) return recoveryTrial(hw, rows, spec.recall, spec.seed);
   if (spec.query) return questionPeer(hw, rows, spec.query);
   if (spec.echo) {
     hw.cmd(spec.echo.command);
@@ -310,8 +310,10 @@ function questionPeer(hw, rows, query) {
 
 // External teacher on A3/A0. Its only observations are pad levels. The
 // host arms once and reads the verdict after the private trial is over.
-function recoveryTrial(hw, rows, scenario) {
-  const diagnose = ['clock11', 'count11'].includes(scenario);
+function recoveryTrial(hw, rows, scenario, seed) {
+  const shuffle = seed != null;
+  let previous = 0, omitted = false, age = 0;
+  const diagnose = shuffle || ['clock11', 'count11'].includes(scenario);
   const cycle = diagnose ? 11 : 8;
   let occurrences = 0;
   const trials = diagnose || ['phase8', 'single', 'steady'].includes(scenario);
@@ -321,7 +323,11 @@ function recoveryTrial(hw, rows, scenario) {
   let cut = 11, high = 0, last = -300, prev = 0;
   let badPhase = -1, drift = 0;
   hw.cmd(123);
-  hw.cmd(diagnose ? 16 : trials && scenario !== 'single' ? 8 : 1);
+  if (shuffle) {
+    hw.cmd(32);
+    hw.cmd(seed >> 6);
+    hw.cmd(seed & 63);
+  } else hw.cmd(diagnose ? 16 : trials && scenario !== 'single' ? 8 : 1);
   hw.cmd(85);
   function tick(client = false) {
     const t = rows.length;
@@ -338,10 +344,25 @@ function recoveryTrial(hw, rows, scenario) {
         if (scenario === 'steady') drift = 2;
       }
       const delay = diagnose ? (high <= 11 ? 10 : 18) : trials ? (high <= 11 ? 11 : 12) + drift : high <= cut ? 8 : 12;
-      const skip = (counter && current.widths.length % 39 === 0) ||
+      let skip = (counter && current.widths.length % 39 === 0) ||
         (match && scenario !== 'steady' &&
           (scenario === 'count11' ? occurrences % cycle === 0 : t % cycle === badPhase));
-      if (match) occurrences++;
+      if (match) {
+        // The peripheral sees the wire and the count of matching words.
+        // The recorded script always plays its original A35 transcript.
+        if (scenario === 'script' || scenario === 'gaps' || scenario === 'follower') {
+          if (occurrences <= 22) skip = occurrences % 11 === 0;
+          else if (scenario === 'script') skip = !!(0xca35 >> (occurrences - 23) & 1);
+          else if (scenario === 'gaps') skip = t - previous === 660 ? omitted : !omitted;
+          else {
+            age = (age + t - previous) % 11;
+            skip = (age === 0) !== (occurrences >= 39);
+          }
+        }
+        previous = t;
+        omitted = skip;
+        occurrences++;
+      }
       for (let k = skip ? 1 : 0; k < 5; k++) replies.add(t + delay + k);
       high = 0;
       last = t;
@@ -386,7 +407,7 @@ function recoveryTrial(hw, rows, scenario) {
     const passed = diagnose ? null : scenario === 'single' ? Number(restored) : hw.cmd(4);
     return { rows, images: [[], []], results: [[], []], vigil: true, recall: true,
       word, cost, stop, trial: runs[0], retry, finish, restored, status, phase, passed,
-      trials: runs, scenario, relapse, period };
+      trials: runs, scenario, relapse, period, seed };
   }
   const requests = [12, 23, 24];
   for (const n of requests)

@@ -21,6 +21,18 @@ class Loom:
                 return self.read() & 127
         raise OSError("host timeout, reset before retry")
 
+    def challenge(self, seed=None):
+        """Arm Echo with 12 host choices. Save the returned value for replay."""
+        if seed is None:
+            import os
+            raw = os.urandom(2)
+            seed = (raw[0] << 8 | raw[1]) & 4095
+        if type(seed) is not int or not 0 <= seed < 4096:
+            raise ValueError("expected a 12-bit challenge")
+        for payload in (0x7b, 0x20, seed >> 6, seed & 63, 0x55):
+            self.cmd(payload & 63, payload >> 6)
+        return seed
+
     def load(self, image, lane=0):
         if len(image) % 3 or not 3 <= len(image) <= 192:
             raise ValueError("expected 1..64 whole words")

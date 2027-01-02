@@ -49,6 +49,11 @@ const presets = {
     pins: { 0: 'TX+', 1: 'TX−' },
     hint: 'B produces an ARP request. A launches Manchester half-bits and computes the FCS. Zoom in to see the two-clock half-bits. Edit a byte in B and compare the tail.',
   },
+  shuffle: {
+    title: 'Echo · catch a recorded script',
+    pins: { 1: 'Client', 3: 'Teacher in', 0: 'Reply', 2: 'Replica', 8: 'Enabled' },
+    hint: 'The teacher memorized the replies to A35. Try A25 to change one prediction, then switch to a real clock fault or a teacher that watches the gaps. Each check below is a private replay.',
+  },
   period: {
     title: 'Echo · clock or counter?',
     pins: { 1: 'Client', 3: 'Teacher in', 0: 'Reply', 2: 'Replica', 8: 'Enabled' },
@@ -110,6 +115,7 @@ const presets = {
 };
 function presetSpec(key) {
   const p = presets[key];
+  if (key === 'shuffle') return { recall: 'script', seed: 0xa25 };
   if (key === 'period') return { recall: 'clock11' };
   if (key === 'trials') return { recall: 'phase8' };
   if (key === 'recall') return { recall: 'move' };

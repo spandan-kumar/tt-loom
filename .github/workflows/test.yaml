@@ -37,6 +37,7 @@ jobs:
           python formal/recall.py
           python formal/trials.py
           python formal/period.py
+          python formal/shuffle.py
           python -m unittest discover -s test -p test_tools.py
 
       - name: Compare the published browser chip with RTL

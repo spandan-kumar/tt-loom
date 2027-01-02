@@ -259,6 +259,35 @@ function showQuery() {
     box.append(b);
     return b;
   }
+  if (sim.seed != null) {
+    const { trials, seed, period, scenario, finish } = sim;
+    const fooled = period && scenario !== 'clock11';
+    message(!period ? (scenario === 'gaps' ? 'Gap watcher' : 'Script') + ' rejected on trial ' + trials.length : fooled ?
+      'False match · outputs off' : '11 clocks confirmed · outputs off', !period || fooled);
+    add('First repeat', trials[10].start + 471, 100,
+      'Trials 11 and 22 both lost a sample. Echo predicts an eleven-clock cycle and chooses the following start phases.');
+    let selected;
+    for (const [j, trial] of trials.slice(22).entries()) {
+      const at = trial.start + 471;
+      const expect = !!((seed | 0xc000) >> j & 1);
+      const actual = !(sim.rows[at].input & 1);
+      const wrong = expect !== actual;
+      const button = add((wrong ? '× ' : '') + (23+j), at, 84,
+        'Trial ' + (23+j) + ' · ' + (trial.start - trials[21+j].start) + ' clocks since the last start. ' +
+        (expect ? 'Echo predicted a missing sample. ' : 'Echo predicted a complete reply. ') +
+        (actual ? 'The leading sample is missing.' : 'The leading sample is present.') +
+        (wrong ? ' Echo drops the estimate.' : ''));
+      if (wrong) button.className = 'miss';
+      if (wrong || j === 4 || !selected) selected = button;
+    }
+    const verdict = add('Verdict', finish + 25, 112,
+      !period ? (scenario === 'gaps' ? 'The teacher flips its answer whenever the interval differs from 660. Two different timings can both be clean.' : 'Read 05 returns zero. The recorded answers no longer fit the timing.') :
+      scenario === 'follower' ? 'The teacher follows the phase on the wire. It would change behavior on trial 39, one trial beyond the test.' :
+      fooled ? 'Reusing A35 let the script match all sixteen predictions. Choose Shuffle for a fresh challenge.' :
+      'Read 05 returns 11 after sixteen correct predictions. A private fault always keeps the replica disabled.');
+    (fooled ? verdict : selected).click();
+    return;
+  }
   if (sim.period != null) {
     const { trials, period, finish } = sim;
     message(period ? period + ' clocks · fault returned on trial ' + trials.length :
@@ -398,13 +427,18 @@ function execute() {
   clearTrace();
   busy = true;
   message('Simulating…');
-  document.querySelectorAll('input,select,textarea,#run,#reset').forEach((x) => (x.disabled = true));
+  document.querySelectorAll('input,select,textarea,#run,#reset,#original,#randomize').forEach((x) => (x.disabled = true));
   setTimeout(() => {
     try {
       const key = mode.value,
         spec = snapshot();
       $('gapChoice').hidden = !syncView(key) || $('damage').value !== 'twins';
-      if (key === 'period') spec.recall = $('periodDevice').value;
+      if (key === 'shuffle') {
+        const value = $('seed').value.trim();
+        if (!/^[a-f0-9]{1,3}$/i.test(value)) throw Error('Enter one to three hex digits.');
+        spec.seed = parseInt(value,16);
+        spec.recall = $('sourceKind').value;
+      } else if (key === 'period') spec.recall = $('periodDevice').value;
       else if (key === 'trials') spec.recall = $('trialPolicy').value;
       else if (key === 'recall') spec.recall = $('change').value;
       else if (key === 'history' || key === 'vigil') spec.query = { history: true, vigil: key === 'vigil', device: $('bankPeer').value, audit: $('depth').value === 'all' };
@@ -547,7 +581,7 @@ function execute() {
       clearTrace();
       message(e.message, true);
     } finally {
-      document.querySelectorAll('input,select,textarea,#run,#reset').forEach((x) => (x.disabled = false));
+      document.querySelectorAll('input,select,textarea,#run,#reset,#original,#randomize').forEach((x) => (x.disabled = false));
       slider.disabled = !sim;
       busy = false;
     }
@@ -555,13 +589,13 @@ function execute() {
 }
 let current;
 function select(reset = false) {
-  if (current && !['echo', 'recover', 'sync', 'consensus', 'query', 'history', 'vigil', 'recall', 'trials', 'period'].includes(current) && !reset) drafts.set(current, snapshot());
+  if (current && !['echo', 'recover', 'sync', 'consensus', 'query', 'history', 'vigil', 'recall', 'trials', 'period', 'shuffle'].includes(current) && !reset) drafts.set(current, snapshot());
   if (current !== mode.value && ['vigil', 'history', 'query'].includes(mode.value)) {
     $('bankPeer').value = mode.value === 'vigil' ? 'banks_exception' : 'banks';
     $('depth').value = 'fast';
   }
   current = mode.value;
-  const querying = ['query', 'history', 'vigil', 'recall', 'trials', 'period'].includes(current),
+  const querying = ['query', 'history', 'vigil', 'recall', 'trials', 'period', 'shuffle'].includes(current),
     echo = current === 'echo',
     recoveryMode = current === 'recover',
     syncMode = syncView(current);
@@ -573,10 +607,11 @@ function select(reset = false) {
   }
   document.querySelectorAll('.query').forEach((el) => (el.hidden = !querying));
   $('peer').parentElement.hidden = current !== 'query';
+  document.querySelectorAll('.shuffle').forEach(el => el.hidden = current !== 'shuffle');
   $('periodLabel').hidden = current !== 'period';
   $('trialLabel').hidden = current !== 'trials';
   $('changeLabel').hidden = current !== 'recall';
-  $('depth').parentElement.hidden = !querying || current === 'recall' || current === 'trials' || current === 'period';
+  $('depth').parentElement.hidden = !querying || current === 'recall' || current === 'trials' || current === 'period' || current === 'shuffle';
   $('bankLabel').hidden = !['history', 'vigil'].includes(current);
   document.querySelectorAll('.sync').forEach((el) => (el.hidden = !syncMode));
   document.querySelectorAll('.recovery').forEach((el) => (el.hidden = !recoveryMode));
@@ -585,6 +620,8 @@ function select(reset = false) {
   $('hint').textContent = presets[current].hint;
   if (reset) {
     drafts.delete(current);
+    $('seed').value = 'A25';
+    $('sourceKind').value = 'script';
     $('periodDevice').value = 'clock11';
     $('trialPolicy').value = 'phase8';
     $('change').value = 'move';
@@ -614,7 +651,14 @@ function select(reset = false) {
   }
 }
 mode.onchange = () => select();
-$('periodDevice').onchange =
+$('original').onclick = () => { $('seed').value = 'A35'; execute(); };
+$('randomize').onclick = () => {
+  const seed = crypto.getRandomValues(new Uint16Array(1))[0] & 4095;
+  $('seed').value = seed.toString(16).toUpperCase().padStart(3,'0');
+  execute();
+};
+$('sourceKind').onchange =
+  $('periodDevice').onchange =
   $('trialPolicy').onchange =
   $('change').onchange =
   $('bankPeer').onchange =

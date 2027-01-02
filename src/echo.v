@@ -10,7 +10,9 @@ module loom_echo (
 );
     reg pin_meta, raw_sync;
     reg running, learning, framed, tracking, skew_mode, recovering, healing, builtin_mode;
-    reg cautious, steady, asking, thorough, memory_mode, vigil, auto_retry, sweep, diagnose;
+    reg cautious, steady, asking, thorough, memory_mode, vigil, auto_retry, sweep, diagnose, shuffle;
+    reg [14:0] deck;
+    wire draw;
     wire mismatch;
     wire [4:0] period;
     wire two_states;
@@ -26,7 +28,9 @@ module loom_echo (
     reg [4:0] count;
     reg [129:0] image;
     wire loader = preset && interrogate && active && !running;
-    wire recover_key = loader && watch && count == 1 && (image[5:0] == 1 || image[5:0] == 8 || image[5:0] == 16);
+    wire seeded = count == 3 && image[17:12] == 32;
+    wire recover_key = loader && watch && (seeded ||
+                       (count == 1 && (image[5:0] == 1 || image[5:0] == 8 || image[5:0] == 16)));
     wire discover = loader && (count == 0 || recover_key);
     wire tape_shift, increment, reset_query, external, private_high, stopped;
     wire [5:0] tape_data;
@@ -40,6 +44,13 @@ module loom_echo (
         else {pin_meta,raw_sync} <= {source,pin_meta};
     end
 
+    // The host supplies twelve independent choices once per arming.
+    // Consume low bit first, then require two clean and two faulty words.
+    always @(posedge clk) begin
+        if (preset) deck <= {2'b00,image[11:0],1'b0};
+        else if (draw) deck <= {1'b1,deck[14:1]};
+    end
+
     // A complete load overwrites every image bit before execution.
     // Count saturates so extra host writes cannot mutate a valid image.
     always @(posedge clk) begin
@@ -51,8 +62,9 @@ module loom_echo (
             // A fresh, empty Echo loader (78) before 55 selects state discovery.
             memory_mode <= discover;
             auto_retry <= recover_key;
-            sweep <= recover_key && image[5:0] != 1;
-            diagnose <= recover_key && image[5:0] == 16;
+            sweep <= recover_key && (seeded || image[5:0] != 1);
+            diagnose <= recover_key && (seeded || image[5:0] == 16);
+            shuffle <= recover_key && seeded;
             // 7B leaves loopback asserted until the 55 command edge.
             vigil <= discover && watch;
             thorough <= preset && interrogate && client;
@@ -155,6 +167,7 @@ module loom_echo (
         .oldest(image[119:114]), .times(image[113:108]),
         .shift(tape_shift), .increment(increment), .data(tape_data),
         .restart(reset_query), .external(external), .private_high(private_high),
+        .shuffle(shuffle), .cards(deck[1:0]), .draw(draw),
         .diagnose(diagnose), .period(period), .mismatch(mismatch),
         .sweep(sweep), .passes(passes), .phase(retry_phase), .stop(stopped)
     );

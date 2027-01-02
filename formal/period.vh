@@ -10,20 +10,20 @@
     (* keep *) wire measuring = stage == MEASURE && passes == 0 && phase == PLAY;
     (* keep *) wire begin_test = diagnose && boundary && stage == MEASURE && hit && passes != 0;
     (* keep *) wire measuring_now = phase == PLAY && stage == SHIFT && passes == 0;
-    (* keep *) wire probing = diagnose && phase == DRAIN && timer == 1 && !alarm && !client &&
+    (* keep *) wire probing = !shuffle && diagnose && phase == DRAIN && timer == 1 && !alarm && !client &&
                               stage == SHIFT && !hit && !extending && slot && span != 0;
     (* keep *) wire nudge = probing && passes + 1'b1 == span;
     (* keep *) wire compensate = probing && last;
     (* keep *) wire extra_tick = phase == DRAIN && timer == 1 && extending;
     (* keep *) wire extra_span = phase == DRAIN && timer == {4'b0,span} && extending;
-    (* keep *) wire release_shift = diagnose && boundary && stage == SHIFT && last && !hit;
+    (* keep *) wire release_shift = !shuffle && diagnose && boundary && stage == SHIFT && last && !hit;
     (* keep *) wire recheck = phase == PLAY && stage == RETURN && !extending && passes == 0;
-    (* keep *) wire impostor = diagnose && boundary && !identified && stage == SHIFT && hit;
+    (* keep *) wire impostor = !shuffle && diagnose && boundary && !identified && stage == SHIFT && hit;
     (* keep *) wire unresolved = phase == REJECT && period == 0;
     (* keep *) wire timed_out = diagnose && boundary && !identified && stage == MEASURE && !hit && passes == 15;
     (* keep *) wire exact = diagnose && boundary && stage == RETURN && last && hit;
     (* keep *) wire report = phase == REJECT && period == {1'b0,span} + 5'd1;
-    (* keep *) wire no_match = private_step && !identified && !exact;
+    (* keep *) wire no_match = !shuffle && private_step && !identified && !exact;
     (* keep *) wire aborting = private_step && client && !identified;
     (* keep *) wire stopped_busy = phase == BUSY && period == 0;
     (* keep *) wire good = diagnose && boundary && stage == SEARCH && !hit && passes == 15;

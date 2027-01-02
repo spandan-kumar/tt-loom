@@ -2,6 +2,10 @@
 
 [Open the workbench](https://spandan-kumar.github.io/tt-loom/demo/live.html) or save [the single HTML file](../demo/live.html) and open it locally. Assembly, simulation and downloads work offline. Only the documentation links need a network connection.
 
+## Challenge a recorded script
+
+Choose [Echo · catch a recorded script](shuffle.md). Compare the A25 challenge with **Replay A35**, then choose **11-clock fault** and click **Shuffle**. The phase follower shows how a device can match a finite test and change later.
+
 ## Separate clock faults from counters
 
 Select [Echo · clock or counter?](period.md) and switch between the two fault sources. Trial 33 is the first difference. Check trial 44 for the return predicted by the chip.
@@ -103,4 +107,4 @@ python3 live/check.py --fresh  # regenerate in memory with Yosys
 python3 live/pack.py           # rebuild demo/live.html after editing
 ```
 
-The full [check](../live/check.py) compares 25 example images with the Python assembler and 1,154,073 clocks with Icarus. It replays raw host and pad inputs and compares host replies, drive values, output enables and instruction issues. It includes reset, loading, altered payloads and pauses, Echo timing, recovery and synchronization cases, and queue reads. These are finite regression tests. The [cocotb tests](../test/protocols.py) independently check protocol behavior. See [verification](verification.md) for physical results and AI assistance.
+The full [check](../live/check.py) compares 25 example images with the Python assembler and 1,390,432 clocks with Icarus. It replays raw host and pad inputs and compares host replies, drive values, output enables and instruction issues. It includes reset, loading, altered payloads and pauses, Echo timing, recovery and synchronization cases, and queue reads. These are finite regression tests. The [cocotb tests](../test/protocols.py) independently check protocol behavior. See [verification](verification.md) for physical results and AI assistance.

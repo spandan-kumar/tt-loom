@@ -48,6 +48,22 @@ class Tools(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "stall"):
             certify(assemble("drive 1 1\nwait 1 1\nhalt"), [0], 2, True)
 
+    def test_challenge(self):
+        writes = []
+        host = Loom(lambda _: None, lambda: 0)
+        host.cmd = lambda cmd, lane: writes.append(cmd | lane << 6)
+        for bad in (-1, 4096, True, 0.5):
+            with self.assertRaises(ValueError):
+                host.challenge(bad)
+        self.assertEqual(writes, [])
+        for seed in (0, 1, 0xa25, 4095, None):
+            actual = host.challenge(seed)
+            self.assertIn(actual, range(4096))
+            if seed is not None:
+                self.assertEqual(actual, seed)
+            self.assertEqual(writes, [123, 32, actual >> 6, actual & 63, 85])
+            writes.clear()
+
     def test_host(self):
         writes = []
         def read():

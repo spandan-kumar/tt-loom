@@ -43,6 +43,23 @@ for (const key of Object.keys(presets)) {
   const spec = presetSpec(key);
   const r = run(spec, log);
   results[key] = r.results;
+  if (key === 'shuffle') {
+    const clock = run({recall:'clock11', seed:0xa25}, log);
+    assert.equal(clock.period,11);
+    assert.equal(clock.trials.length,38);
+    assert.equal(r.period,0);
+    assert.equal(r.trials.length,27);
+    assert.equal(r.rows.findIndex((x,i) => x.input !== clock.rows[i].input),r.trials[26].start+471);
+    for (const x of [clock,r]) {
+      assert.equal(x.phase,12);
+      assert(x.rows.slice(x.stop).every(y => !(y.oe & 4) && !(y.out & 4)));
+      for (let i=22;i<x.trials.length;i++) {
+        const base = x.trials[i-1].start + 656;
+        const wanted = ((0xca25 >> (i-22)) & 1) ? 0 : 1 + i%2;
+        assert.equal(x.trials[i].start, base + (11 + (x.trials[21].start + wanted - base) % 11) % 11);
+      }
+    }
+  }
   if (key === 'period') {
     const other = run({recall: 'count11'}, log);
     assert.equal(r.period, 11);

@@ -88,6 +88,8 @@ Hold ui_in zero during reset. Keep reset asserted for multiple rising edges with
 | 35 / 36 | Synchronized pins low/high nibble |
 | 37 | Bits 6..0 are incoming link empty, outgoing link full, outgoing link empty, result full, host input empty, stalled, current PC valid |
 
+Send 7B, 20, H, L, 55 for [seeded diagnosis](shuffle.md). H and L are the upper and lower six bits of a host-supplied challenge from 0 through 4095. For example, 7B, 20, 28, 25, 55 selects A25. Keep A1 idle throughout recovery. Read 00 bit 6 for service, 03 for phase and 05 for the inferred period. A period estimate means the client remains disconnected.
+
 Send 7B, 10, 55 to [diagnose a periodic disagreement](period.md). 16 clean trials are required for service after a retraining pass. Any private failure prevents reconnection and may trigger further diagnostic replays. Read 05 for an inferred period of 2–16 clocks or zero if unresolved, 03 for phase and 00 bit 6 for service. Keep A1 idle throughout recovery.
 
 Send 7B, 08, 55 to [check eight replay phases](trials.md) after one full retraining. Read 04 for the number of complete trials (0–8), 03 for recovery phase and 00 bit 6 for service. Keep A1 low during recovery. The teacher must tolerate repeated requests.

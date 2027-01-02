@@ -3,7 +3,9 @@
 // A single retry. Use ten (width, repetitions) pairs in the offline
 // program image. The original shift path appends one six-bit chunk.
 module recall(
-    input wire clk, clear, ready, alarm, failed, client, sweep, diagnose, mismatch,
+    input wire clk, clear, ready, alarm, failed, client, sweep, diagnose, mismatch, shuffle,
+    input wire [1:0] cards,
+    output wire draw,
     input wire start, accept, high,
     input wire [5:0] width, newest, copies, oldest, times,
     input wire [8:0] low,
@@ -45,14 +47,28 @@ module recall(
     // A failure makes the attempt ineligible for restoration forever.
     // In SHIFT delay the predicted third hit one clock. Then add p-1
     // to the next interval to return to the original phase.
-    wire finish = stage == SEARCH ? exhausted && !hit :
+    // During MEASURE each word is timed modulo its distance from
+    // the last fault. At the next fault keep this counter running.
+    // Its zero phase is now the inferred failing start phase.
+    reg [3:0] wheel;
+    wire [3:0] limit = stage == MEASURE ? passes : span;
+    wire wraps = wheel == limit;
+    wire play_card = shuffle && stage == SHIFT;
+    wire choose = play_card || (shuffle && stage == MEASURE && hit && passes != 0);
+    // A repeat of a clean answer need not repeat its timing.
+    // Alternate the two good phases when the period permits it.
+    wire alternate = play_card && !passes[0] && span > 1;
+    wire target = cards[1] ? wraps : wheel == {3'b0,alternate};
+    wire finish = play_card ? (hit != cards[0] || exhausted) :
+                  stage == SEARCH ? exhausted && !hit :
                   stage == MEASURE ? (hit ? passes == 0 : exhausted) :
                   stage == SHIFT ? hit : hit || last;
     wire more = diagnose ? !finish : sweep && passes < 7;
-    wire challenge = diagnose && stage == SHIFT &&
+    wire challenge = diagnose && !shuffle && stage == SHIFT &&
                      (passes + 1'b1 == span || last);
-    wire pause = more && !(diagnose && extending) && (!slot || challenge);
+    wire pause = more && (choose ? !target : !(diagnose && extending) && (!slot || challenge));
     wire boundary = phase == DRAIN && timer == 1 && !pause && !client && !alarm;
+    assign draw = boundary && choose && more;
     assign period = identified ? {1'b0,span} + 5'd1 : 5'd0;
 
     wire rotate = sweep && (phase == PLAY || phase == DRAIN);
@@ -72,6 +88,13 @@ module recall(
     assign external = phase == LIVE || phase == RESTORED;
     assign private_high = phase == PLAY && sending;
     assign stop = phase >= REJECT;
+
+    always @(posedge clk) begin
+        if (clear || !shuffle || phase == TRAIN || (boundary && !draw))
+            wheel <= 0;
+        else if (phase == PLAY || phase == DRAIN)
+            wheel <= wraps ? 4'd0 : wheel + 1'b1;
+    end
 
     always @(posedge clk) begin
         if (clear || phase == TRAIN) begin
@@ -98,7 +121,8 @@ module recall(
                     span <= passes;
                     stage <= SHIFT;
                 end
-                if (stage == SHIFT && last && !hit) stage <= RETURN;
+                if (!shuffle && stage == SHIFT && last && !hit) stage <= RETURN;
+                if (play_card && exhausted) identified <= hit == cards[0];
                 if (stage == RETURN && last && hit) identified <= 1;
             end
         end
@@ -190,13 +214,14 @@ module recall(
                     elapsed <= advance;
                     if (padding != 0) padding <= padding - 1'b1;
                     if (boundary) begin
-                        if (diagnose && (hit || (stage == SHIFT && last))) passes <= 0;
+                        if (play_card) passes <= passes + 1'b1;
+                        else if (diagnose && (hit || (stage == SHIFT && last))) passes <= 0;
                         else passes <= passes + 1'b1;
                     end
                     if (client) phase <= BUSY;
                     else if (alarm) phase <= REJECT;
                     else if (timer == 1 && pause)
-                        timer <= slot && last ? {4'd0,span} : 8'd1;
+                        timer <= !choose && slot && last ? {4'd0,span} : 8'd1;
                     else if (timer == 1 && more) begin
                         phase <= PLAY;
                         sending <= 1;
