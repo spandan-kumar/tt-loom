@@ -9,6 +9,8 @@ Load one pair of programs to send an Ethernet frame. Replace them with another p
 
 This is our entry candidate for the [Jane Street protocol emulator challenge](https://tinytapeout.com/competitions/jane-street-tt-protocol-emulator/) on Tiny Tapeout IHP CMOS5L, 8×4 tiles. The [previous revision](https://github.com/spandan-kumar/tt-loom/actions/runs/53280164866) passed layout, precheck and all 41 gate tests. [Two fanout violations](docs/verification.md#physical-checks) prompted this routing revision. The badges above track this revision.
 
+**Could Loom speak a bus invented tomorrow?** We froze the chip, then gave three new protocols to programmers who could only see the public instruction manual, assembler and their own rule sheet. All three first programs passed across 2,816 frames. [Inspect the blind challenge](verification/blind/README.md) or download [the offline demo](demo/blind.html) and delay a reply by one clock.
+
 ## Try to break the link
 
 1. Open the [dual-rail experiment](https://spandan-kumar.github.io/tt-loom/demo/live.html#rails) or open [demo/live.html](demo/live.html) offline. A sends hex `96`, low bit first. B acknowledges every bit, reports `96`, then sends `96 XOR A5` back through the link. A reports `33`.

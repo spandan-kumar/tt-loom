@@ -43,6 +43,12 @@ jobs:
       - name: Compare the published browser chip with RTL
         run: python live/check.py
 
+      - name: Replay the blind wire challenge and its negative controls
+        run: |
+          python verification/blind/run.py --controls
+          python verification/blind/bundle --check
+          node verification/blind/smoke.mjs
+
       - name: Run tests
         run: |
           cd test

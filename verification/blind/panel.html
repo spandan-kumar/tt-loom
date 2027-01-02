@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Loom · The blind wire challenge</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f3ea;color:#162d33;font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+main{max-width:1070px;margin:auto;padding:28px 32px}header,nav,.row,.choices,footer,.legend{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header,footer{font:600 12px/1.4 ui-monospace,monospace;letter-spacing:.08em;text-transform:uppercase}
+.mark{display:inline-block;background:#166458;color:white;padding:5px 10px;margin-right:10px}
+h1{font-size:clamp(37px,5.4vw,68px);line-height:1.02;letter-spacing:-.054em;margin:30px 0 14px}p{margin:0 0 18px;max-width:800px}
+button,select{cursor:pointer;border-radius:6px;padding:9px 13px;border:1px solid #91a29c;background:transparent;color:inherit;line-height:1.3;font-family:inherit;font-size:14px;font-weight:600}
+button:hover,select:hover{background:#e0ece3}button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #e67836;outline-offset:3px}
+nav{gap:6px;margin-top:24px}nav button{flex:1;display:flex;align-items:center;justify-content:space-between;text-align:left;padding:13px 16px;font-size:17px;gap:4px}
+button[aria-pressed=true]{background:#166458;color:white;border-color:#166458}
+small{font:12px ui-monospace,monospace;font-weight:500}#hint{margin:15px 0 21px;max-width:100%;font-size:16px}
+.choices{justify-content:flex-start;gap:18px;margin-bottom:16px}.choices label{display:flex;align-items:center;gap:8px}label,summary{font-weight:600}
+#bits{display:flex;gap:3px}#bits button{padding:8px;width:31px;font-family:monospace}#bits button:nth-child(4){margin-right:5px}
+#hex{font:700 19px ui-monospace,monospace}#fault{margin-left:auto;border-color:#a9471c;color:#9c4218}#fault[aria-pressed=true]{background:#a9471c;color:white}
+.scope{background:#11292e;color:#f5f5ec;border-radius:12px;padding:21px 24px 17px}.legend{font:12px/1.45 ui-monospace,monospace;color:#bfced0}
+#verdict{color:#b9f295;font-weight:700}#verdict.bad{color:#ffab82}svg{display:block;width:100%;margin:15px 0 8px;cursor:crosshair;touch-action:pan-y}input{width:100%;margin:7px 0 13px;accent-color:#bef39a}
+#probe{color:#eedfaa;font:13px/1.5 ui-monospace,monospace;overflow-wrap:anywhere}
+#result{margin:15px 0;font-size:16px}details{border-top:1px solid #bccac0;padding:14px 0}summary{cursor:pointer}
+pre{overflow:auto;font:13px/1.55 ui-monospace,monospace}footer{font-size:11px;color:#486365;margin-top:12px}a{color:inherit}
+@media(max-width:670px){main{padding:18px 14px}header{font-size:10px}nav button{font-size:14px;display:block;padding:9px 6px}nav small{display:block;margin-top:5px;font-size:11px}.scope{padding:15px 12px}.choices{gap:10px}#fault{margin-left:0}#bits button{width:28px}#hint,#result{font-size:14px}.legend{font-size:11px}}
+</style>
+<main>
+<header><span><span class="mark">Loom</span> Blind wire challenge</span><span>RTL · HASHHERE</span></header>
+<h1>One chip. Three surprises.</h1>
+<p>Three agents invented protocols after the chip design was frozen. Three others wrote programs from the public instruction manual. Switch programs, change a byte or break a timing rule and inspect the result.</p>
+<nav aria-label="Firmware">
+<button data-role="peer">Needle Pass<small>Respond</small></button>
+<button data-role="rx">Shuttle-8<small>Receive</small></button>
+<button data-role="tx">Counterlace 8<small>Transmit</small></button>
+</nav>
+<p id="hint"></p>
+<div class="choices">
+<div class="row"><div id="bits" role="group" aria-label="Byte, most significant bit first"></div><span id="hex"></span></div>
+<label id="pattern">Case <select id="variant"></select></label>
+<button id="fault">Delay one tick</button>
+</div>
+<section class="scope">
+<div class="legend"><span id="verdict" role="status"></span><span id="summary"></span></div>
+<svg id="chart" role="img" aria-label="Clock-aligned input and output traces"></svg>
+<input id="cursor" aria-label="Inspect clock" type="range" min="0" value="0">
+<div id="probe"></div>
+</section>
+<p id="result"></p>
+<details><summary id="listing">View assembly</summary><pre id="code"></pre></details>
+<details><summary>How the challenge works</summary>
+<p>The tester clocks a two-state JavaScript model generated from the frozen Verilog. It loads one engine through the host interface, then leaves the engine alone until the end of the frame. The other engine and Echo stay idle. The reference traces come from separate protocol descriptions and boundary tests.</p>
+<p>All 2,816 frames were checked separately on RTL with Icarus. The simulation here uses digital clocks and ideal input levels. The controls intentionally change a single instruction. A wrong program can still agree on a particular input.</p>
+<a href="https://github.com/spandan-kumar/tt-loom/tree/challenge/blind-wire/verification/blind">Read the specifications and reproduce the tests ↗</a></details>
+<footer><span>2,816 frames · 2,227,850 observed clocks</span><span>Engine A · 64 words available</span></footer>
+</main>
+<script>
+/* MODEL */
+</script>
+</html>
