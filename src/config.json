@@ -19,7 +19,13 @@
   "//": "The value is in nanoseconds, so 20ns == 50MHz.",
   "CLOCK_PERIOD": 25,
 
-  "//": "The CMOS5L library limits fanout to eight. Reserve four loads for antenna repair during PnR.",
+  "//": "Keep signoff at eight. Split long signal paths before antenna repair adds loads.",
+  "DESIGN_REPAIR_MAX_WIRE_LENGTH": 180,
+
+  "//": "Space internal clock buffers separately from the four-sink leaf groups.",
+  "CTS_DISTANCE_BETWEEN_BUFFERS": 65,
+  "CTS_SINK_CLUSTERING_SIZE": 4,
+
   "MAX_FANOUT_CONSTRAINT": 8,
   "PNR_SDC_FILE": "dir::pnr.sdc",
   "SIGNOFF_SDC_FILE": "dir::signoff.sdc",

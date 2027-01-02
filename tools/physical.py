@@ -32,7 +32,11 @@ def check(folder):
 
     errors = []
     for key, expected in (("CLOCK_PERIOD", 25), ("MAX_FANOUT_CONSTRAINT", 8),
-                          ("RUN_ANTENNA_REPAIR", True)):
+                          ("RUN_ANTENNA_REPAIR", True),
+                          ("CTS_SINK_CLUSTERING_ENABLE", True),
+                          ("CTS_SINK_CLUSTERING_SIZE", 4),
+                          ("CTS_DISTANCE_BETWEEN_BUFFERS", 65),
+                          ("DESIGN_REPAIR_MAX_WIRE_LENGTH", 180)):
         if cfg.get(key) != expected:
             errors.append(f"expected {key}={expected}, got {cfg.get(key)}")
     for key, name in (("PNR_SDC_FILE", "pnr.sdc"), ("SIGNOFF_SDC_FILE", "signoff.sdc")):

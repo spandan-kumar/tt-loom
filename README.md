@@ -1,13 +1,13 @@
 # Loom · two programmable wire engines and a learning responder
 
-[![RTL and formal](https://github.com/spandan-kumar/tt-loom/actions/workflows/test.yaml/badge.svg?branch=competition%2Fecho-fanout)](https://github.com/spandan-kumar/tt-loom/actions/workflows/test.yaml)
-[![Tiny Tapeout](https://github.com/spandan-kumar/tt-loom/actions/workflows/gds.yaml/badge.svg?branch=competition%2Fecho-fanout)](https://github.com/spandan-kumar/tt-loom/actions/workflows/gds.yaml?query=branch%3Acompetition%2Fecho-fanout)
+[![RTL and formal](https://github.com/spandan-kumar/tt-loom/actions/workflows/test.yaml/badge.svg?branch=competition%2Fecho-closure)](https://github.com/spandan-kumar/tt-loom/actions/workflows/test.yaml)
+[![Tiny Tapeout](https://github.com/spandan-kumar/tt-loom/actions/workflows/gds.yaml/badge.svg?branch=competition%2Fecho-closure)](https://github.com/spandan-kumar/tt-loom/actions/workflows/gds.yaml?query=branch%3Acompetition%2Fecho-closure)
 
 **[Run Loom in your browser](https://spandan-kumar.github.io/tt-loom/demo/live.html)** · [Design](docs/design.md) · [Instruction set](docs/isa.md) · [Examples](examples) · [Evidence and AI disclosure](docs/verification.md) · [Datasheet](docs/info.md)
 
 Load one pair of programs to send an Ethernet frame. Replace them with another pair to bridge UART to SPI. Or invent the rules of a new bus, write both endpoints and watch them talk on the same chip. Loom gives each engine 64 writable instructions, four outputs and access to all eight inputs. The engines share a clock and exchange bytes through FIFOs.
 
-This is our entry candidate for the [Jane Street protocol emulator challenge](https://tinytapeout.com/competitions/jane-street-tt-protocol-emulator/) on Tiny Tapeout IHP CMOS5L, 8×4 tiles. The [previous revision](https://github.com/spandan-kumar/tt-loom/actions/runs/53280164866) passed layout, precheck and all 41 gate tests. [Two fanout violations](docs/verification.md#physical-checks) prompted this routing revision. The badges above track this revision.
+This is our entry candidate for the [Jane Street protocol emulator challenge](https://tinytapeout.com/competitions/jane-street-tt-protocol-emulator/) on Tiny Tapeout IHP CMOS5L, 8×4 tiles. The [reset revision](https://github.com/spandan-kumar/tt-loom/actions/runs/53280164866) passed precheck and all 41 gate tests. The next route [failed fanout checks](docs/verification.md#physical-checks). This revision changes clock buffer spacing and long-wire repair. The badges above track this revision.
 
 **Could Loom speak a bus invented tomorrow?** We froze the chip, then gave three new protocols to programmers who could only see the public instruction manual, assembler and their own rule sheet. All three first programs passed across 2,816 frames. [Inspect the blind challenge](verification/blind/README.md) or download [the offline demo](demo/blind.html) and delay a reply by one clock.
 

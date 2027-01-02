@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-# Keep LibreLane's clock, IO and timing margins. Up to four antenna
-# protection cells shared a net in the two preceding routed designs.
+# Leave four spare loads during implementation. Late antenna repair can
+# exceed that reserve, so independently check the final load counts.
 source $::env(FALLBACK_SDC)
 set_max_fanout 4 [current_design]
