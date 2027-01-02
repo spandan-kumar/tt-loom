@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: MIT
+# Counterlace 8, engine A. Tick 0 acknowledges start with all pins released.
+    get host @10       # t=1, byte already queued
+    count x 7          # t=11, seven jumps after the first cell
+    drive 7 7 @32      # t=12, start
+    drive 7 0 @32      # t=44, separator
+
+# At t=76+88*i, TX bit 0 still holds bit i. XOR 6 swaps rails A and B
+# while preserving the marker. Each branch costs the 16th pulse tick.
+lead:
+    drive 7 2 6 @15    # +0, value 2 for zero or 4 for one
+    br !bit gap
+    nop @16            # only a one extends the lead
+gap:
+    drive 7 0 @16      # +16 or +32
+    drive 7 5 6 @15    # +32 or +48, value 5 for zero or 3 for one
+    br bit rest
+    nop @16            # only a zero extends the marked pulse
+rest:
+    lsb 7 0 @23        # +64, clear all three levels and shift TX once
+    loop x lead        # +87, final tick of the rest on either path
+
+    drive 7 1 @32      # t=780, latch
+    drive 0 0          # t=812, disable and clear all outputs together
+    halt               # t=813, remain released

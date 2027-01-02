@@ -1,0 +1,41 @@
+# SPDX-License-Identifier: MIT
+# Shuttle-8 receiver for Loom A. Start clears RX, TX and all pin outputs.
+# RX accumulates data, TX accumulates faults, Y holds the expected echo.
+# Four pairs of runs, with three taken loop branches.
+        count x 3
+        count y 1
+
+pair:   wait 2 1
+        sample 0 msb           # Even run, A fresh.
+        alu rol                # TX bit 7 is still clear before each rotate.
+        br y0 even_echo
+        alu xor 1              # Append expected echo in the new low bit.
+even_echo:
+        if 1 0 even_save
+        alu xor 1              # Toggle for B high, yielding the fault bit.
+even_save:
+        count y 0
+        if 0 0 even_end
+        count y 1              # Remember A regardless of any fault.
+even_end:
+        wait 2 0
+
+        wait 2 1
+        sample 1 msb           # Odd run, B fresh.
+        alu rol
+        br y0 odd_echo
+        alu xor 1
+odd_echo:
+        if 0 0 odd_save
+        alu xor 1              # This time A is the echo.
+odd_save:
+        count y 0
+        if 1 0 odd_end
+        count y 1              # Remember B for the next pair.
+odd_end:
+        wait 2 0
+        loop x pair
+
+        put host rx
+        put host tx
+        halt

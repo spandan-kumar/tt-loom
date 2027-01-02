@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: MIT
+# Needle Pass, engine A. TX bit 0 holds the next lane until LSB consumes it.
+    get host
+    count x 7                # Seven repeats after the first request.
+
+request:
+    wait 0 1 @28             # For a rise at s, success at s+2.
+    if 1 1 turn              # s+30. Both paths test TX at s+31.
+
+    br bit late_straight     # Without TURN, exit is the payload bit.
+straight:
+    lsb 0xC 0x4 0xC @16     # Lane b for both halves. Shift once.
+release:
+    drive 0 0
+    wait 0 0                 # Re-arm only after REQUEST falls.
+    loop x request
+    halt
+
+late_straight:
+    br always straight @8    # Move the start from s+32 to s+40.
+
+turn:
+    br !bit late_turn        # With TURN, exit is the opposite bit.
+change:
+    drive 0xC 0x4 0xC @8    # Lane b. Keep TX unchanged.
+    lsb 0xC 0x8 0xC @7      # Lane 1-b. Shift once.
+    br always release        # Eighth tick of the second half.
+late_turn:
+    br always change @8
