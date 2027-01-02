@@ -36,7 +36,8 @@ jobs:
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" |
             jq -e '.path == ".github/workflows/gds.yaml" and .conclusion == "success"'
           gh run download "$RUN_ID" -n tt_submission -D checked
-          for f in info.yaml src/*.v src/config.json; do cmp "$f" "checked/$f"; done
+          for f in info.yaml src/*.v src/*.sdc src/config.json; do cmp "$f" "checked/$f"; done
+          python3 tools/physical.py checked/tt_submission
           echo "Replaying [GDS run $RUN_ID]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$RUN_ID)" >> "$GITHUB_STEP_SUMMARY"
       - name: Pass the verified netlist and PDK lock to the official simulator
         uses: actions/upload-artifact@v7

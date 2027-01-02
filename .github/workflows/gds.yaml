@@ -22,6 +22,21 @@ jobs:
         with:
           pdk: ihp-sg13cmos5l # or ihp-sg13g2
 
+  physical:
+    needs: gds
+    runs-on: ubuntu-26.04
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check routed electrical limits and timing at all three corners
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download "$GITHUB_RUN_ID" -n tt_submission -D checked
+          python3 tools/physical.py checked/tt_submission
+
   precheck:
     needs: gds
     runs-on: ubuntu-26.04
