@@ -70,7 +70,9 @@ async def echo_external(d):
     for i,(v,x) in enumerate(zip(pins,expected)):
         d.uio_in.value=v
         await bus.tick()
-        assert int(d.uio_oe.value)==6 and int(d.uio_out.value)==x, i
+        assert d.uio_oe.value == 6 and d.uio_out.value == x, (
+            f"sample {i}: oe={d.uio_oe.value} out={d.uio_out.value} expected={x:08b}"
+        )
     await bus.cmd(0x7a)
     assert int(d.uio_oe.value)==0
     # Exiting the overlay restores A's normal loader.

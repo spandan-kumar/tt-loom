@@ -51,10 +51,13 @@ module loom_echo (
         else if (draw) deck <= {1'b1,deck[14:1]};
     end
 
-    // A complete load overwrites every image bit before execution.
+    // The low chunk also feeds the replay counter. Initialize the entire
+    // feedback path so a cold write never depends on unknown old bits.
+    // On a preset edge the key and deck above still see the pre-edge image.
     // Count saturates so extra host writes cannot mutate a valid image.
     always @(posedge clk) begin
         if (!active || clear) begin
+            image <= 0;
             count <= 0;
             running <= preset;
             learning <= passive;
