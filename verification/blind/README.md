@@ -2,9 +2,9 @@
 
 We froze the hardware. Three agents each invented a wire protocol and wrote a reference generator. Three fresh agents each got one rule sheet, the [ISA](../../docs/isa.md) and the assembler. Could they program one 64-word engine without seeing the RTL or getting a single simulation result?
 
-All three first programs passed on the frozen RTL. Try the [offline challenge](../../demo/blind.html) by downloading the HTML file and opening it in a browser. No server or build tools needed.
+All three first programs passed on the frozen RTL. Try the [live challenge](https://spandan-kumar.github.io/tt-loom/demo/blind.html) or run the [offline challenge](../../demo/blind.html) by downloading the HTML file and opening it in a browser. No server or build tools needed.
 
-[![Needle Pass at clock 80, the first reply](preview.png)](../../demo/blind.html)
+[![Needle Pass at clock 80, the first reply](preview.png)](https://spandan-kumar.github.io/tt-loom/demo/blind.html)
 
 Leave **Needle Pass** on byte `A6`, schedule A. The first request arrives at clock 40. The low bit is zero and TURN is high, so the reply must start on lane 0 at clock 80, cross to lane 1 at 88 and release both at 96. Press **Delay one tick**. The test catches the missing enable at clock 80, even though the payload never changed. Restore the program and flip the rightmost bit to see why the first reply now starts earlier.
 
@@ -34,7 +34,7 @@ node verification/blind/smoke.mjs
 
 The small run covers four frames per program. The full run prints counts and hashes of the assembled images and input files containing the expected traces. Both runs also test three bad programs on the small set. The transmitter starts one tick late, the receiver repeats the reading in place of the fault mask, and the peer answers one tick late. Expect the checker to reject all three. The browser runs a [model generated from the Verilog](../../live) against the same vectors. Its smoke test samples 44 cases plus the three faults.
 
-A separate functional gate simulation passed the 12-frame sample and rejected all three bad programs on the [earlier routed build](https://github.com/spandan-kumar/tt-loom/actions/runs/53280164866) with matching RTL. To repeat it, extract that build with its sibling `src` and `tt_submission` folders intact. Pass `--sample --controls --submission path/to/tt_submission --cells path/to/models` to the runner. It checks the RTL, PDK version and IHP model hashes against [the freeze](freeze.json). This is digital simulation without back-annotated delays or board measurements.
+A separate functional gate simulation on the [passing layout](https://github.com/spandan-kumar/tt-loom/actions/runs/53310362172) matched all 9,797 clocks in the 12-frame sample and rejected all three bad programs at the same first failures as RTL. The [full demo comparison](../review/README.md) covers all 2,816 cases in the embedded model. To repeat it, extract that build with its sibling `src` and `tt_submission` folders intact. Pass `--sample --controls --submission path/to/tt_submission --cells path/to/models` to the runner. It checks the RTL, PDK version and IHP model hashes against [the freeze](freeze.json). This is digital simulation without back-annotated delays or board measurements.
 
 ## How blind was it?
 

@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="404" viewBox="0 0 1100 404">
+<title>Needle Pass, first request and reply on schedule A</title>
+<desc>Request starts at clock 40 for A6 and 44 for A7. The first reply begins at clock 80 for A6 and 76 for A7.</desc>
+<rect width="1100" height="404" rx="14" fill="#102b30"/>
+<g font-family="ui-monospace, Consolas, monospace" font-size="16" fill="#eaf6f4">
+<text x="30" y="34" fill="#a5dedc" text-anchor="start" font-size="16">NEEDLE PASS   /   FIRST REPLY</text>
+<text x="1068" y="34" fill="#a5dedc" text-anchor="end" font-size="16">SCHEDULE A    ·    40 MHz</text>
+<path d="M148 56V352" stroke="#315057" stroke-dasharray="4 5"/>
+<text x="148" y="382" fill="#accacb" text-anchor="middle" font-size="16">32</text>
+<path d="M236 56V352" stroke="#315057" stroke-dasharray="4 5"/>
+<text x="236" y="382" fill="#accacb" text-anchor="middle" font-size="16">40</text>
+<path d="M324 56V352" stroke="#315057" stroke-dasharray="4 5"/>
+<text x="324" y="382" fill="#accacb" text-anchor="middle" font-size="16">48</text>
+<path d="M412 56V352" stroke="#315057" stroke-dasharray="4 5"/>
+<text x="412" y="382" fill="#accacb" text-anchor="middle" font-size="16">56</text>
+<path d="M500 56V352" stroke="#315057" stroke-dasharray="4 5"/>
+<text x="500" y="382" fill="#accacb" text-anchor="middle" font-size="16">64</text>
+<path d="M588 56V352" stroke="#315057" stroke-dasharray="4 5"/>
+<text x="588" y="382" fill="#accacb" text-anchor="middle" font-size="16">72</text>
+<path d="M676 56V352" stroke="#315057" stroke-dasharray="4 5"/>
+<text x="676" y="382" fill="#accacb" text-anchor="middle" font-size="16">80</text>
+<path d="M764 56V352" stroke="#315057" stroke-dasharray="4 5"/>
+<text x="764" y="382" fill="#accacb" text-anchor="middle" font-size="16">88</text>
+<path d="M852 56V352" stroke="#315057" stroke-dasharray="4 5"/>
+<text x="852" y="382" fill="#accacb" text-anchor="middle" font-size="16">96</text>
+<path d="M940 56V352" stroke="#315057" stroke-dasharray="4 5"/>
+<text x="940" y="382" fill="#accacb" text-anchor="middle" font-size="16">104</text>
+<path d="M1028 56V352" stroke="#315057" stroke-dasharray="4 5"/>
+<text x="1028" y="382" fill="#accacb" text-anchor="middle" font-size="16">112</text>
+<text x="30" y="382" fill="#accacb" text-anchor="start" font-size="16">Clock</text>
+<text x="30" y="81" fill="#eaf6f4" text-anchor="start" font-size="23">0xA6</text>
+<text x="30" y="114" fill="#6adee5" text-anchor="start" font-size="16">REQ + TURN</text>
+<text x="30" y="166" fill="#eaf6f4" text-anchor="start" font-size="16">Reply</text>
+<path d="M148 117H236v-22H896v22H1028" fill="none" stroke="#6adee5" stroke-width="3"/>
+<path d="M236 89v-16H676v16" stroke="#88a7ab" fill="none"/>
+<text x="456" y="66" fill="#eaf6f4" text-anchor="middle" font-size="16">40 clocks</text>
+<text x="236" y="141" fill="#6adee5" text-anchor="middle" font-size="16">40</text>
+<rect x="676" y="138" width="88" height="39" rx="3" fill="#c4f399"/>
+<text x="720" y="163" fill="#102b30" text-anchor="middle" font-size="16">Lane 0</text>
+<rect x="764" y="138" width="88" height="39" rx="3" fill="#f4c677"/>
+<text x="808" y="163" fill="#102b30" text-anchor="middle" font-size="16">Lane 1</text>
+<text x="676" y="198" fill="#eaf6f4" text-anchor="middle" font-size="16">80</text>
+<text x="764" y="198" fill="#eaf6f4" text-anchor="middle" font-size="16">88</text>
+<text x="852" y="198" fill="#eaf6f4" text-anchor="middle" font-size="16">96</text>
+<path d="M148 158H676" stroke="#88a7ab" stroke-width="2"/>
+<path d="M852 158H1028" stroke="#88a7ab" stroke-width="2"/>
+<text x="867" y="150" fill="#accacb" text-anchor="start" font-size="14">released</text>
+<text x="30" y="231" fill="#eaf6f4" text-anchor="start" font-size="23">0xA7</text>
+<text x="30" y="264" fill="#6adee5" text-anchor="start" font-size="16">REQ + TURN</text>
+<text x="30" y="316" fill="#eaf6f4" text-anchor="start" font-size="16">Reply</text>
+<path d="M148 267H280v-22H940v22H1028" fill="none" stroke="#6adee5" stroke-width="3"/>
+<path d="M280 239v-16H632v16" stroke="#88a7ab" fill="none"/>
+<text x="456" y="216" fill="#eaf6f4" text-anchor="middle" font-size="16">32 clocks</text>
+<text x="280" y="291" fill="#6adee5" text-anchor="middle" font-size="16">44</text>
+<rect x="632" y="288" width="88" height="39" rx="3" fill="#f4c677"/>
+<text x="676" y="313" fill="#102b30" text-anchor="middle" font-size="16">Lane 1</text>
+<rect x="720" y="288" width="88" height="39" rx="3" fill="#c4f399"/>
+<text x="764" y="313" fill="#102b30" text-anchor="middle" font-size="16">Lane 0</text>
+<text x="632" y="348" fill="#eaf6f4" text-anchor="middle" font-size="16">76</text>
+<text x="720" y="348" fill="#eaf6f4" text-anchor="middle" font-size="16">84</text>
+<text x="808" y="348" fill="#eaf6f4" text-anchor="middle" font-size="16">92</text>
+<path d="M148 308H632" stroke="#88a7ab" stroke-width="2"/>
+<path d="M808 308H1028" stroke="#88a7ab" stroke-width="2"/>
+<text x="823" y="300" fill="#accacb" text-anchor="start" font-size="14">released</text>
+</g>
+</svg>

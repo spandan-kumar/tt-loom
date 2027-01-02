@@ -1,12 +1,12 @@
 # Evidence and limits
 
-The current RTL suite runs 41 tests. [Seeded challenges](shuffle.md) compare a clock-driven fault with a script learned under a different seed. Both tests passed on the local IHP netlist. [Clock diagnosis](period.md) tests a periodic teacher and a counter. [Eight timed replays](trials.md) cover a periodic fault and a stable change. The offline workbench matched Icarus for 1,390,432 clocks. [Counterexample replay in hardware](recall.md) tests a moving boundary and a delayed fault. [Continuous verification](vigil.md) covers delayed changes and stopping in service. [Hidden state](history.md) adds a two-bank program and an independent peripheral. [Active interrogation](query.md) adds a reactive teacher and a second program running on B. [Consensus](consensus.md) checks ambiguous pulses, trailer suppression and a known timing violation. [Input repair](sync.md) adds noisy headers, slot erasures and clean reentry. [Autonomous recovery](recovery.md) exercises one-command recovery and response-table reentry. Two other tests exercise [two firmware peers](live.md) using a four-phase handshake and full-duplex SPI. Earlier additions cover [independent timing errors](skew.md), [tracking](tracking.md), [autonomous calibration](calibration.md), [sensor emulation](field.md) and [counterexample replay](relearn.md). The 15-test results below describe [baseline zero](https://github.com/spandan-kumar/tt-loom/tree/baseline-zero).
+The [verified build](https://github.com/spandan-kumar/tt-loom/actions/runs/53310362172) passed all 41 gate tests. The [replay](https://github.com/spandan-kumar/tt-loom/actions/runs/53327072831) passed the same 41, including both seeded diagnosis cases. The [blind wire challenge](../verification/blind/README.md) is a separate experiment. All 2,816 frames ran on RTL and the embedded model. A 12-frame sample ran on the routed gate netlist. [Check the results](../verification/review/README.md).
 
 The aim is to catch a correct-looking program that puts an edge in the wrong place. The [pin tests](../test/protocols.py) can only touch the Tiny Tapeout interface. They assemble programs, load every nibble over the host bus, interact with the pins and inspect replies. The [boot test](../test/test.py) uses literal words to avoid depending on the assembler.
 
 ## Reproduction
 
-See the [quick start](../README.md). The same 15 cocotb tests passed in Icarus 13 with cocotb 2.1.0 on RTL and on a functional IHP cell netlist produced by [Yosys](../tools/map.ys). The latter has no interconnect delays. The test clock period is 25 ns throughout. Tests count cycles, including the USB schedule of 24 cycles per bit. Run USB at 36 MHz for 1.5 Mbit/s.
+See the [quick start](../README.md). The [RTL workflow](https://github.com/spandan-kumar/tt-loom/actions/runs/53310362164) includes the proof harnesses, host tests, blind challenge and cocotb suite. The separate local [Yosys mapping](../tools/map.ys) produces a functional cell netlist without interconnect delays. The test clock period is 25 ns throughout. Tests count cycles, including the USB schedule of 24 cycles per bit. Run USB at 36 MHz for 1.5 Mbit/s.
 
 | Check | Independent observation |
 |---|---|
@@ -22,6 +22,10 @@ See the [quick start](../README.md). The same 15 cocotb tests passed in Icarus 1
 
 The [demo](../demo/index.html) reads captured levels. Rebuild its data with `tools/test.sh && python3 tools/capture.py`. The separate [Python tests](../test/test_tools.py) check assembler errors, the host driver, generated example consistency and launch timing, including a deliberately corrupted program.
 
+## Further protocol checks
+
+[Seeded challenges](shuffle.md) compare a clock-driven fault with a script learned under a different seed. Both tests passed on the local IHP netlist. [Clock diagnosis](period.md) tests a periodic teacher and a counter. [Eight timed replays](trials.md) cover a periodic fault and a stable change. The offline workbench matched Icarus for 1,390,432 clocks. [Counterexample replay in hardware](recall.md) tests a moving boundary and a delayed fault. [Continuous verification](vigil.md) covers delayed changes and stopping in service. [Hidden state](history.md) adds a two-bank program and an independent peripheral. [Active interrogation](query.md) adds a reactive teacher and a second program running on B. [Consensus](consensus.md) checks ambiguous pulses, trailer suppression and a known timing violation. [Input repair](sync.md) adds noisy headers, slot erasures and clean reentry. [Autonomous recovery](recovery.md) exercises one-command recovery and response-table reentry. Two other tests exercise [two firmware peers](live.md) using a four-phase handshake and full-duplex SPI. Earlier additions cover [independent timing errors](skew.md), [tracking](tracking.md), [autonomous calibration](calibration.md), [sensor emulation](field.md) and [counterexample replay](relearn.md).
+
 ## What the formal check proves
 
 The [miter](../formal/fifo.v) compares the synthesized circular FIFO with an abstract oldest-first shift register. The [Yosys script](../formal/fifo.ys) exposes the read and write pointers and all eight storage words for this comparison. The invariant checks size, pointer difference modulo 16, both flags, the front byte when valid and **every live byte** at its wrapped physical index.
@@ -33,11 +37,25 @@ Both SAT queries return no counterexample. Together they establish FIFO refineme
 
 ## Physical checks
 
+The [final physical check](https://github.com/spandan-kumar/tt-loom/actions/runs/53310362172/job/165128396524) passed. The independent lab comparison matched 126,665 pin connections between routed Verilog and the nominal SPEF, including all 4,839 register clocks. Maximum clock fanout was four. One data net reached the limit of eight. Eight antenna cells protected eight different nets. Each protected net had at most three total loads.
+
+| CMOS5L corner | Setup slack (ns) | Hold slack (ns) | Fanout violations |
+|---|---:|---:|---:|
+| Fast, 1.32 V, −40 °C | 13.338 | 0.097 | 0 |
+| Typical, 1.20 V, 25 °C | 12.582 | 0.273 | 0 |
+| Slow, 1.08 V, 125 °C | 11.277 | 0.590 | 0 |
+
+### How a fix made fanout worse
+
 The [reset build](https://github.com/spandan-kumar/tt-loom/actions/runs/53280164866) passed precheck and all 41 gate tests. Two buffers exceeded the library fanout limit of eight in all three reported corners. Each drove eight logic inputs. Antenna protection added three loads to `fanout196/X` and one to `fanout1242/X`. Setup and hold slack remained positive.
 
 The [four-load placement experiment](https://github.com/spandan-kumar/tt-loom/actions/runs/53299456306/job/165089005416) failed with 17 violations at each corner. Sixteen internal clock buffers each drove 16 sinks even though each register cluster contained at most four. The longest routed wire, `net5014` (1,241.79 µm), drove four logic inputs and nine antenna cells. Worst setup and hold slack were still positive at 11.430 ns and 0.098 ns.
 
-The [next route](https://github.com/spandan-kumar/tt-loom/actions/workflows/gds.yaml?query=branch%3Acompetition%2Fecho-closure) requests 65 µm between clock buffers and 180 µm maximum wire length during placement repair. Spacing addresses internal tree branches. Shorter data paths aim to reduce the number of diodes on any one net. Neither target guarantees the final routed length or fanout. The [placement constraints](../src/pnr.sdc) retain a four-load target. [Signoff](../src/signoff.sdc) keeps the library limit of eight, the 25 ns clock and antenna repair. Run `python3 tools/physical.py path/to/tt_submission` to check the resolved settings, electrical limits and timing at all three corners, final DRC, LVS, antenna and filtered annotation counts.
+The [passing route](https://github.com/spandan-kumar/tt-loom/commit/c14394c87958177553bda9a25e23ddc76c7b38e0) requests 65 µm between clock buffers and 180 µm maximum wire length during placement repair. Spacing addresses internal tree branches. Shorter data paths aim to reduce the number of diodes on any one net. Neither target guarantees the final routed length or fanout. The [placement constraints](../src/pnr.sdc) retain a four-load target. [Signoff](../src/signoff.sdc) keeps the library limit of eight, the 25 ns clock and antenna repair. Run `python3 tools/physical.py path/to/tt_submission` to check the resolved settings, electrical limits and timing at all three corners, final DRC, LVS, antenna and filtered annotation counts.
+
+The new tree uses 2,435 clock buffers, up from 2,185. Utilization rose from 60.14% to 61.09%. The longest non-clock net shrank from 1,241.79 µm to 440.625 µm. Several settings changed together, so this experiment cannot identify which one contributed most.
+
+### What a cold start exposed
 
 The [seeded diagnosis build](https://github.com/spandan-kumar/tt-loom/actions/runs/53256834487) at 248e562 passed layout and precheck. It passed 40 of 41 gate tests. Replaying the routed netlist from cold start reproduced the failure in `echo_test.echo_external` at sample 208. Both enabled outputs were unknown (`00000XX0`) instead of low. The first three chunks had each retained one unknown bit in the shared image, leaving thresholds `000X01`, `001X00` and `101X11`. The standalone local mapping missed this. An unknown in four-state simulation does not establish a silicon failure.
 

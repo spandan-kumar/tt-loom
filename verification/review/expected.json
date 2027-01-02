@@ -1,0 +1,86 @@
+{
+  "design": "c14394c87958177553bda9a25e23ddc76c7b38e0",
+  "run": 53310362172,
+  "replay": 53327072831,
+  "tests": [
+    "test.boot",
+    "protocols.ethernet",
+    "protocols.uart_send",
+    "protocols.uart_receive",
+    "protocols.spi_modes",
+    "protocols.bridge",
+    "protocols.i2c",
+    "protocols.ps2",
+    "protocols.pulse",
+    "protocols.usb",
+    "protocols.spi_target",
+    "protocols.adversarial_loader",
+    "protocols.backpressure",
+    "protocols.random_waveforms",
+    "protocols.i2c_read",
+    "protocols.rails",
+    "protocols.spi_pair",
+    "echo_test.echo_external",
+    "echo_test.echo_loopback",
+    "echo_test.counterexample_loopback",
+    "echo_test.field_sensor",
+    "echo_test.calibration",
+    "echo_test.tracking",
+    "echo_test.skew",
+    "echo_test.recover",
+    "echo_test.resync",
+    "echo_test.consensus",
+    "query_test.interrogation",
+    "query_test.teach_peer",
+    "history_test.hidden_banks",
+    "history_test.active_history",
+    "vigil_test.silent_switch",
+    "vigil_test.delayed_counter",
+    "recall_test.changed_cut",
+    "recall_test.repeat_39",
+    "trials_test.phase_trap",
+    "trials_test.shifted_teacher",
+    "period_test.clock_period",
+    "period_test.word_counter",
+    "shuffle_test.seeded_clock",
+    "shuffle_test.wrong_script"
+  ],
+  "metrics": {
+    "design__max_fanout_violation__count": 0.0,
+    "timing__hold__ws": 0.09706125067293395,
+    "timing__setup__ws": 11.277459285622534
+  },
+  "netlist_sha256": "1f8e5e66c0e3442f060afe4c1de11f44d73f1c9286eb4b06d08001564c090a9a",
+  "spef_sha256": "89ef63749453b622302bffc21407642e2f5d656bbb11d56b3458e24f9e13df0f",
+  "pages": {
+    "live": "e731da6d8861ffcfe462ec06768f41b238df117d26ca97fbafce781cd5ec205d",
+    "blind": "5a32a7cd35009e29de2e57d7c5c54886117fefd72394b08d119fd9bccddb6627"
+  },
+  "cases": [
+    {
+      "role": "tx",
+      "words": 16,
+      "frames": 256,
+      "clocks": 218112,
+      "trace_sha256": "e109be08d05bfb41bff31fbd2e0d2bbbc25cd9ac8bf8914efd2542ae934ff85f",
+      "image_sha256": "f845436694041b26bc5459846d335d8bb3952653d21777ad0a98b03181be21ef"
+    },
+    {
+      "role": "rx",
+      "words": 28,
+      "frames": 1280,
+      "clocks": 1010546,
+      "trace_sha256": "10b7d272021ac4026aeb27d309aa0cafcbc453349de087b2c4e8d7b5db518bbc",
+      "image_sha256": "63cdb20a97665108656a094a0995f5e55d6cc44f2bba825c1c73208e7458d515"
+    },
+    {
+      "role": "peer",
+      "words": 16,
+      "frames": 1280,
+      "clocks": 999192,
+      "trace_sha256": "77f559c190b545951bbcdc29e07ff0d2420ba6f508ea7c178e4e926dfa679a6e",
+      "image_sha256": "666f0947ddd38895ca35ad457070a6febde24968d498b6440abe62e38c34a455"
+    }
+  ],
+  "oas_sha256": "7f2101276c7c61c60a2754d2356d26b78d52f0b92a5d7161bd0ce67fbacf7b0a"
+}
